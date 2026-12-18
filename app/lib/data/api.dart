@@ -54,7 +54,8 @@ abstract class SwoopdryApi {
   /// Per-piece price list (laundry rate + Swoopdry charges, set in admin).
   Future<List<ItemType>> getPriceList();
   Future<List<ServiceRate>> getServiceRates();
-  Future<ServiceStatus> getServiceStatus(String addressId);
+  /// [addressId] null = general status for guests (no login, no address).
+  Future<ServiceStatus> getServiceStatus(String? addressId);
 
   Future<PhotoRef> uploadPhoto(PhotoRef photo, {required String purpose});
 

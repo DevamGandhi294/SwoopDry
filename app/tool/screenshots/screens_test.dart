@@ -87,6 +87,17 @@ void main() {
     final s = await _session(t, null);
     await _shot(t, '01-splash', s, const SplashScreen());
     await _shot(t, '02-phone', s, const PhoneScreen());
+    await t.pumpWidget(ChangeNotifierProvider.value(
+        value: s,
+        child: MaterialApp(theme: buildTheme(), debugShowCheckedModeBanner: false, home: const PhoneScreen())));
+    await t.pump(const Duration(milliseconds: 300));
+    await t.ensureVisible(find.text('Run a laundry? Partner sign-in'));
+    await t.tap(find.text('Run a laundry? Partner sign-in'));
+    await t.pump(const Duration(milliseconds: 300));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/02c-partner-login.png'));
+    s.continueAsGuest();
+    await _shot(t, '07a-home-guest', s, const CustomerShell());
+    await _shot(t, '02b-login-to-book', s, const PhoneScreen(checkout: true));
     await _shot(t, '03-otp', s, const OtpScreen(phone: '9820012345', whatsappUpdates: true));
     await _shot(t, '04-role', s, const RoleScreen());
   });

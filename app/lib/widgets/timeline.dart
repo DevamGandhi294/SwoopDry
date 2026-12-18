@@ -108,9 +108,10 @@ class Timeline extends StatelessWidget {
 
 /// Thin segmented progress bar (home "active order" strip).
 class SegmentBar extends StatelessWidget {
-  const SegmentBar({super.key, required this.total, required this.done});
+  const SegmentBar({super.key, required this.total, required this.done, this.onDark = false});
   final int total;
   final int done;
+  final bool onDark;
   @override
   Widget build(BuildContext context) => Row(children: [
         for (var i = 0; i < total; i++) ...[
@@ -120,10 +121,10 @@ class SegmentBar extends StatelessWidget {
               height: 4,
               decoration: BoxDecoration(
                 color: i < done - 1
-                    ? SdColors.teal
+                    ? (onDark ? SdColors.aqua : SdColors.teal)
                     : i == done - 1
-                        ? SdColors.aqua
-                        : SdColors.border,
+                        ? (onDark ? SdColors.lime : SdColors.aqua)
+                        : (onDark ? Colors.white24 : SdColors.border),
                 borderRadius: BorderRadius.circular(4),
               ),
             ),

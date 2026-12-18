@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/location.dart';
 import '../../models/address.dart';
 import '../../state/session.dart';
 import '../../theme/colors.dart';
@@ -93,10 +94,15 @@ class _AddressScreenState extends State<AddressScreen> {
   }
 
   Future<void> _useLocation() async {
-    // TODO(device): read GPS with the `geolocator` package. Until then we use
-    // a fixed point in Powai so the flow can be tested.
-    final p = await _s.api.placeForLocation(19.1180, 72.9065);
-    await _choose(p);
+    try {
+      final pos = await currentPosition();
+      final p = await _s.api.placeForLocation(pos.latitude, pos.longitude);
+      // Keep the exact GPS point; the place only gives the area name.
+      await _choose(Place(
+          name: p.name, city: p.city, pincode: p.pincode, lat: pos.latitude, lng: pos.longitude));
+    } catch (e) {
+      if (mounted) showError(context, e.toString().replaceFirst('Exception: ', ''));
+    }
   }
 
   void _reset() => setState(() {

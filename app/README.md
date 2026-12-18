@@ -49,11 +49,17 @@ bedsheets ₹50, iron only ₹12, shoes ₹250/pair).
 
 ## Screens built
 
-**Sign in (both roles):** 01 splash (restores saved login), 02 WhatsApp number (+91, 6–9 start),
-03 six-box OTP (paste, auto-submit, 30 s resend, SMS after 3 tries), 04 role choice.
+**Sign in:** 01 splash (restores saved login), 02 WhatsApp number with **Skip** (customers browse
+as a guest) and a **"Run a laundry? Partner sign-in"** link, 03 six-box OTP. There is no role
+question: normal sign-in makes a customer, the partner link makes a laundry; a number that
+already has a role keeps it.
+
+**Guest mode:** after Skip, Home shows prices and the booking buttons. A guest counts clothes
+and takes the 2 photos; at "Next" the app asks for WhatsApp login, name and pickup address
+(with the zone check), then the pickup time and payment. The counts and photos are kept.
 
 **Customer:** 05 your details, 06 pickup address with zone check, 06b not serviceable + waitlist,
-07 home (Express/Standard cards, active order strip, per-piece rates),
+07 home (highlighted ongoing order with Track button, "Book Express" / "Book Standard" buttons, per-piece rates),
 08 count clothes with live total, 09 two photos, 10 pickup time (Express now / Standard slots),
 11 pay (bill, UPI/card/wallet, price locked), 12 live tracking with rider + bag ID + pickup code + cancel,
 13 at the laundry (your count vs laundry count, photos, flags, timeline),
@@ -61,8 +67,8 @@ bedsheets ₹50, iron only ₹12, shoes ₹250/pair).
 16 order history with filters + book again, 17 order detail & invoice, 18 account.
 Plans/business screens are left out, as decided, until the pricing model is set.
 
-**Laundry:** V1–V2 sign-up (shop, services, documents, bank/UPI) + capacity step,
-V3 pending approval, V4 shop settings (auto-saves; auto-accept on by default),
+**Laundry:** one-page sign-up (laundry name, owner, GPS location of the shop, address,
+optional services; no documents needed), V3 pending approval with optional "Documents & bank", V4 shop settings (auto-saves; auto-accept on by default),
 V5 orders inbox (Incoming / In process / Ready, Accept/Decline when auto-accept is off),
 V6 receive & verify (count per type vs customer, opened-box photo, mismatch report),
 V7 process & pack (stages, countdown, flag item with photo, packed count must match),
@@ -108,8 +114,8 @@ reject an order whose `expectedTotal` differs.
 
 - **Logo:** a plain "S" tile (`SdLogo` in `lib/widgets/common.dart`, launcher icons in
   `android/app/src/main/res/mipmap-*`). Swap in the real logo when it's ready.
-- **Map & GPS:** `MapPlaceholder` and a fixed Powai point. Add `google_maps_flutter` + `geolocator`
-  (Maps key needed). Search already goes through the backend.
+- **Map:** `MapPlaceholder` (no Maps key yet). GPS is real (`geolocator`) for "Use current
+  location" and the laundry's shop pin. Search goes through the backend.
 - **Payments:** `MockPaymentGateway`. Implement `PaymentGateway` with `razorpay_flutter`;
   the secret key stays on the backend.
 - **Bag label scan:** typed order ID for now; add `mobile_scanner` for QR.

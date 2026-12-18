@@ -39,7 +39,7 @@ class _PickupScreenState extends State<PickupScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           for (final a in s.addresses)
             ListTile(
-              leading: Icon(a.id == d.address.id ? Icons.radio_button_checked : Icons.radio_button_off,
+              leading: Icon(a.id == d.address?.id ? Icons.radio_button_checked : Icons.radio_button_off,
                   color: SdColors.teal),
               title: Text('${a.labelText} · ${a.building}'),
               subtitle: Text(a.area),
@@ -108,9 +108,9 @@ class _PickupScreenState extends State<PickupScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${d.address.labelText} · ${d.address.building}',
+                  Text('${d.address!.labelText} · ${d.address!.building}',
                       style: const TextStyle(fontWeight: FontWeight.w700)),
-                  Text(d.address.area, style: const TextStyle(color: SdColors.muted, fontSize: 12.5)),
+                  Text(d.address!.area, style: const TextStyle(color: SdColors.muted, fontSize: 12.5)),
                 ]),
               ),
               TextButton(onPressed: () => _changeAddress(d), child: const Text('Change')),

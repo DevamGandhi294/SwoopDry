@@ -162,8 +162,9 @@ class RemoteSwoopdryApi implements SwoopdryApi {
           .toList();
 
   @override
-  Future<ServiceStatus> getServiceStatus(String addressId) async =>
-      ServiceStatus.fromJson(await _get('/availability', {'addressId': addressId})
+  Future<ServiceStatus> getServiceStatus(String? addressId) async =>
+      ServiceStatus.fromJson(await _get(
+              '/availability', addressId == null ? null : {'addressId': addressId})
           as Map<String, dynamic>);
 
   @override

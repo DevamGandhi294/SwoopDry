@@ -95,26 +95,30 @@ VendorProfile parseVendor(Map<String, dynamic> j) => VendorProfile(
       staffPhones: ((j['staffPhones'] as List?) ?? []).cast<String>(),
     );
 
-Map<String, dynamic> vendorToJson(VendorProfile p) => {
-      'shopName': p.shopName,
-      'ownerName': p.ownerName,
-      'address': p.address,
-      'lat': p.lat,
-      'lng': p.lng,
-      'services': p.services.toList(),
-      'settings': p.settings.toJson(),
-      'docs': {
-        'shopPhoto': p.docs.shopPhoto?.url,
-        'machinesPhoto': p.docs.machinesPhoto?.url,
-        'ownerId': p.docs.ownerId?.url,
-        'licence': p.docs.licence?.url,
-        'gst': p.docs.gst?.url,
-      },
-      'accountHolder': p.accountHolder,
-      'accountNumber': p.accountNumber,
-      'ifsc': p.ifsc,
-      'upiId': p.upiId,
-    };
+Map<String, dynamic> vendorToJson(VendorProfile p) {
+  final docs = {
+    'shopPhoto': p.docs.shopPhoto?.url,
+    'machinesPhoto': p.docs.machinesPhoto?.url,
+    'ownerId': p.docs.ownerId?.url,
+    'licence': p.docs.licence?.url,
+    'gst': p.docs.gst?.url,
+  }..removeWhere((_, v) => v == null);
+  // Only what's filled in: documents and bank details are optional.
+  return {
+    'shopName': p.shopName,
+    'ownerName': p.ownerName,
+    'address': p.address,
+    'lat': p.lat,
+    'lng': p.lng,
+    'services': p.services.toList(),
+    'settings': p.settings.toJson(),
+    if (docs.isNotEmpty) 'docs': docs,
+    'accountHolder': ?p.accountHolder,
+    'accountNumber': ?p.accountNumber,
+    'ifsc': ?p.ifsc,
+    'upiId': ?p.upiId,
+  };
+}
 
 WeeklyEarnings parseEarnings(Map<String, dynamic> j) => WeeklyEarnings(
       weekLabel: j['weekLabel'] as String,

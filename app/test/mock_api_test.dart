@@ -7,6 +7,7 @@ import 'package:swoopdry/models/address.dart';
 import 'package:swoopdry/models/order.dart';
 import 'package:swoopdry/models/photo.dart';
 import 'package:swoopdry/models/user.dart';
+import 'package:swoopdry/models/vendor.dart';
 
 void main() {
   late MockSwoopdryApi api;
@@ -84,5 +85,25 @@ void main() {
         mismatchNote: 'one shirt short');
     expect(r.countMismatch, isTrue);
     expect(r.total, before.total);
+  });
+
+  test('laundry signs up with only name, address and location', () async {
+    await api.verifyOtp('9822233344', api.demoOtp);
+    await api.setRole(UserRole.laundry);
+    final base = VendorProfile(
+      shopName: 'Fresh Fold',
+      ownerName: 'Asha P.',
+      address: 'Shop 2, Lake Road, Powai 400076',
+      services: {},
+      status: VendorStatus.draft,
+      settings: VendorSettings(),
+    );
+    await expectLater(api.submitVendorApplication(base), throwsA(isA<ApiException>()));
+    base
+      ..lat = 19.12
+      ..lng = 72.90;
+    final v = await api.submitVendorApplication(base);
+    expect(v.status, VendorStatus.pending);
+    expect(v.services, isNotEmpty);
   });
 }

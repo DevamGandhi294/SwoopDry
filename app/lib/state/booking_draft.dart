@@ -10,7 +10,7 @@ import '../models/pricing.dart';
 class BookingDraft extends ChangeNotifier {
   BookingDraft({
     required this.speed,
-    required this.address,
+    this.address,
     required this.catalog,
     required this.status,
     required this.ordersPlaced,
@@ -18,10 +18,12 @@ class BookingDraft extends ChangeNotifier {
   }) : counts = counts ?? {};
 
   OrderSpeed speed;
-  Address address;
+
+  /// null while a guest is counting; set after login + address.
+  Address? address;
   final List<ItemType> catalog;
-  final ServiceStatus status;
-  final int ordersPlaced;
+  ServiceStatus status;
+  int ordersPlaced;
   final Map<String, int> counts;
 
   PhotoRef? clothesPhoto;
@@ -49,6 +51,17 @@ class BookingDraft extends ChangeNotifier {
 
   void setAddress(Address a) {
     address = a;
+    notifyListeners();
+  }
+
+  /// After login/address: real availability and order count for this customer.
+  void refreshFor({required ServiceStatus status, required int ordersPlaced}) {
+    this.status = status;
+    this.ordersPlaced = ordersPlaced;
+    if (speed == OrderSpeed.express && !status.expressAvailable) {
+      speed = OrderSpeed.standard;
+    }
+    if (slot != null && !status.slots.any((s) => s.id == slot!.id)) slot = null;
     notifyListeners();
   }
 

@@ -251,7 +251,7 @@ class MockSwoopdryApi implements SwoopdryApi, DemoControls {
   }
 
   @override
-  Future<ServiceStatus> getServiceStatus(String addressId) async {
+  Future<ServiceStatus> getServiceStatus(String? addressId) async {
     await _lag(0.3);
     final v = vendors[defaultVendorPhone];
     final now = DateTime.now();
@@ -422,6 +422,13 @@ class MockSwoopdryApi implements SwoopdryApi, DemoControls {
   @override
   Future<VendorProfile> submitVendorApplication(VendorProfile p) async {
     await _lag();
+    if (p.lat == null || p.lng == null) {
+      throw ApiException('Set the shop location first', code: 'location_needed');
+    }
+    if (vendors[_me.phone]?.status == VendorStatus.approved) {
+      throw ApiException('Your laundry is already live. Contact support to change details.');
+    }
+    if (p.services.isEmpty) p.services = vendorServices.toSet();
     p
       ..status = VendorStatus.pending
       ..submittedAt = DateTime.now()

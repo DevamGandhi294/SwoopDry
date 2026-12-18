@@ -9,8 +9,11 @@ import '../../widgets/common.dart';
 
 /// 05 · Your details. Also used to edit the profile later ([editing]).
 class DetailsScreen extends StatefulWidget {
-  const DetailsScreen({super.key, this.editing = false});
+  const DetailsScreen({super.key, this.editing = false, this.checkout = false});
   final bool editing;
+
+  /// Asked during booking: only the name matters, show "Continue".
+  final bool checkout;
 
   @override
   State<DetailsScreen> createState() => _DetailsScreenState();
@@ -56,7 +59,11 @@ class _DetailsScreenState extends State<DetailsScreen> {
     final free = Pricing.freeDeliveriesLeft(0);
     return Scaffold(
       appBar: AppBar(
-        title: widget.editing ? const Text('Edit profile') : null,
+        title: widget.checkout
+            ? const Text('Your name')
+            : widget.editing
+                ? const Text('Edit profile')
+                : null,
         actions: [
           if (!widget.editing)
             TextButton(onPressed: _s.logout, child: const Text('Log out')),
@@ -84,7 +91,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
                 errorText: _emailOk ? null : 'Check the email address',
               ),
             ),
-            if (!widget.editing) ...[
+            if (!widget.editing || widget.checkout) ...[
               const FieldLabel('Referral code (optional)'),
               TextField(
                 controller: _ref,
@@ -113,7 +120,11 @@ class _DetailsScreenState extends State<DetailsScreen> {
       ),
       bottomNavigationBar: BottomActions(children: [
         BusyButton(
-            label: widget.editing ? 'Save' : 'Next: pickup address',
+            label: widget.checkout
+                ? 'Continue'
+                : widget.editing
+                    ? 'Save'
+                    : 'Next: pickup address',
             onPressed: _valid ? _save : null),
       ]),
     );

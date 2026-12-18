@@ -30,6 +30,10 @@ class Session extends ChangeNotifier {
   static const _tokenKey = 'sd_token';
 
   bool _loading = true;
+
+  /// Customer tapped "Skip" on the login screen: browse prices and count
+  /// clothes without an account. Login + address are asked at booking.
+  bool guest = false;
   AppUser? user;
   List<Address> addresses = [];
   Address? selectedAddress;
@@ -40,13 +44,12 @@ class Session extends ChangeNotifier {
   AppStage get stage {
     final u = user;
     if (_loading) return AppStage.loading;
-    if (u == null) return AppStage.signedOut;
+    if (u == null) return guest ? AppStage.customerHome : AppStage.signedOut;
     switch (u.role) {
       case null:
         return AppStage.chooseRole;
       case UserRole.customer:
-        if (!u.hasProfile) return AppStage.customerProfile;
-        if (addresses.isEmpty) return AppStage.customerAddress;
+        // Name and address are asked when the customer books, not up front.
         return AppStage.customerHome;
       case UserRole.laundry:
         final v = vendor;
@@ -79,13 +82,31 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> signedIn(AuthResult r) async {
+  /// [asRole] is what the login screen was opened for (customer by default,
+  /// laundry from the "Partner sign-in" link). It is only used for new
+  /// numbers; a number that already has a role keeps it.
+  Future<void> signedIn(AuthResult r, {UserRole asRole = UserRole.customer}) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_tokenKey, r.token);
     user = r.user;
+    if (user!.role == null) {
+      try {
+        user = await api.setRole(asRole);
+      } catch (_) {
+        // Falls back to the role question screen.
+      }
+    }
     await _loadRoleData();
     notifyListeners();
   }
+
+  /// "Skip" on the login screen.
+  void continueAsGuest() {
+    guest = true;
+    notifyListeners();
+  }
+
+  bool get isGuest => user == null;
 
   Future<void> _loadRoleData() async {
     final u = user;
@@ -157,6 +178,7 @@ class Session extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_tokenKey);
     user = null;
+    guest = false;
     vendor = null;
     addresses = [];
     selectedAddress = null;

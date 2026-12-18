@@ -96,6 +96,32 @@ class ServiceStatus {
   final int expressReturnHours;
   final List<PickupSlot> slots;
 
+  /// Used when the status can't be loaded (e.g. guest before login). The real
+  /// status is loaded again once the customer has an address.
+  factory ServiceStatus.fallback(DateTime now) {
+    final today = DateTime(now.year, now.month, now.day);
+    PickupSlot slot(DateTime day, int h, String label) => PickupSlot(
+          id: '${day.day}-$h',
+          label: label,
+          start: day.add(Duration(hours: h)),
+          end: day.add(Duration(hours: h + 2)),
+        );
+    final tomorrow = today.add(const Duration(days: 1));
+    return ServiceStatus(
+      expressAvailable: now.hour >= 8 && now.hour < 19,
+      expressOpenTill: '7 PM',
+      nextExpressAt: '8 AM',
+      expressPickupMinutes: 15,
+      expressReturnHours: 4,
+      slots: [
+        if (now.hour < 17) slot(today, 18, 'Today 6–8 PM'),
+        slot(tomorrow, 8, 'Tomorrow 8–10 AM'),
+        slot(tomorrow, 12, 'Tomorrow 12–2 PM'),
+        slot(tomorrow, 18, 'Tomorrow 6–8 PM'),
+      ],
+    );
+  }
+
   factory ServiceStatus.fromJson(Map<String, dynamic> j) => ServiceStatus(
         expressAvailable: j['expressAvailable'] as bool,
         expressOpenTill: j['expressOpenTill'] as String,

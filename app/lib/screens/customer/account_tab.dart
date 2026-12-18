@@ -7,6 +7,7 @@ import '../../state/session.dart';
 import '../../theme/colors.dart';
 import '../../widgets/common.dart';
 import '../../widgets/format.dart';
+import '../../widgets/login_prompt.dart';
 import 'address_screen.dart';
 import 'details_screen.dart';
 
@@ -17,7 +18,23 @@ class AccountTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<Session>();
-    final u = s.user!;
+    final u = s.user;
+    if (u == null) {
+      return Column(children: [
+        const Expanded(
+          child: LoginPrompt(
+            icon: Icons.person_outline,
+            title: 'Log in to Swoopdry',
+            body: 'Save your addresses, track orders and get your free deliveries.',
+          ),
+        ),
+        TextButton(
+          onPressed: s.logout,
+          child: const Text('Run a laundry? Partner sign-in'),
+        ),
+        const SizedBox(height: 16),
+      ]);
+    }
     final free = Pricing.freeDeliveriesLeft(u.ordersPlaced);
     return ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 24), children: [
       Row(children: [
