@@ -1,5 +1,5 @@
 # Swoopdry API + Postgres on the VPS. nginx on the host proxies
-# https://api.swoopdry.in -> 127.0.0.1:3000. Postgres is not exposed.
+# https://api.swoopdry.in -> 127.0.0.1:3080 (API_HOST_PORT). Postgres is not exposed.
 #   docker compose up -d --build
 name: swoopdry
 
@@ -30,7 +30,7 @@ services:
       DATABASE_URL: postgres://swoopdry:${POSTGRES_PASSWORD}@db:5432/swoopdry
       UPLOAD_DIR: /data/uploads
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${API_HOST_PORT:-3080}:3000"
     volumes:
       - uploads:/data/uploads
     depends_on:

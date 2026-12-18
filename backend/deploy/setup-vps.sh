@@ -48,16 +48,19 @@ if [ ! -f .env ]; then
   chmod 600 .env
 fi
 
-say "Starting API + Postgres"
+HOST_PORT="$(grep -E '^API_HOST_PORT=' .env | cut -d= -f2 || true)"
+HOST_PORT="${HOST_PORT:-3080}"
+
+say "Starting API + Postgres on 127.0.0.1:$HOST_PORT"
 docker compose up -d --build
 for i in $(seq 1 40); do
-  if curl -fsS http://127.0.0.1:3000/health >/dev/null 2>&1; then echo "API healthy"; break; fi
+  if curl -fsS "http://127.0.0.1:$HOST_PORT/health" >/dev/null 2>&1; then echo "API healthy"; break; fi
   sleep 3
   [ "$i" -eq 40 ] && { docker compose logs --tail 80 api; echo "API did not become healthy"; exit 1; }
 done
 
 say "nginx site for $DOMAIN"
-sed "s/api\.swoopdry\.in/$DOMAIN/g" deploy/nginx/api.swoopdry.in.conf > "/etc/nginx/sites-available/$DOMAIN"
+sed -e "s/api\.swoopdry\.in/$DOMAIN/g" -e "s/127\.0\.0\.1:3080/127.0.0.1:$HOST_PORT/" deploy/nginx/api.swoopdry.in.conf > "/etc/nginx/sites-available/$DOMAIN"
 ln -sf "/etc/nginx/sites-available/$DOMAIN" "/etc/nginx/sites-enabled/$DOMAIN"
 nginx -t
 systemctl enable --now nginx
