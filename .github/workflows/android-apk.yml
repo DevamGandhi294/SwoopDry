@@ -35,10 +35,10 @@ jobs:
 
     steps:
       - name: Check out code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
@@ -85,7 +85,7 @@ jobs:
           ls -lh ../dist
 
       - name: Upload live APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: swoopdry-live-apk-${{ github.run_number }}
           path: dist/swoopdry-live-*.apk
@@ -93,7 +93,7 @@ jobs:
           retention-days: 30
 
       - name: Upload demo APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: swoopdry-demo-apk-${{ github.run_number }}
           path: dist/swoopdry-demo-*.apk

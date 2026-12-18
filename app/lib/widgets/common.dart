@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/colors.dart';
 
-/// Placeholder logo until Devv's own logo is ready (swap in assets later).
+/// Swoopdry brand mark (Devv's logo, 2026-12-18).
 class SdLogo extends StatelessWidget {
   const SdLogo({super.key, this.size = 56, this.onDark = false});
   final double size;
@@ -10,22 +10,16 @@ class SdLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: onDark ? SdColors.lime : SdColors.teal,
-        borderRadius: BorderRadius.circular(size * 0.28),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        'S',
-        style: TextStyle(
-          fontSize: size * 0.55,
-          fontWeight: FontWeight.w800,
-          color: onDark ? SdColors.night : SdColors.lime,
-          height: 1,
-        ),
+    // Brand mark (assets/brand/logo.png). onDark is kept for callers; the
+    // logo has its own dark tile, so it reads on light and dark screens.
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.28),
+      child: Image.asset(
+        'assets/brand/logo.png',
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.medium,
       ),
     );
   }
