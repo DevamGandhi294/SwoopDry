@@ -470,6 +470,66 @@ test('round 3: rates, punch, capacity, readyBy, history, tickets, stats', async 
   assert.equal(closedSun.punchedIn, true);
 });
 
+test('round 4: address CRUD, vendor edit, rate groups, no-laundry alert, delete account', async () => {
+  const cust = (await login('9820033333')).token;
+  await call('POST', '/v1/me/role', { token: cust, body: { role: 'customer' } });
+  await call('PATCH', '/v1/me', { token: cust, body: { name: 'Temp User', email: 't@example.com' } });
+  const addr = { id: '', label: 'home', building: 'C-5', area: 'Powai', city: 'Mumbai', pincode: '400076', lat: 19.1176, lng: 72.906 };
+  const a = await call('POST', '/v1/me/addresses', { token: cust, body: addr });
+  const ed = await call('PATCH', `/v1/me/addresses/${a.id}`, { token: cust, body: { ...addr, building: 'C-6', landmark: 'Near gate' } });
+  assert.equal(ed.building, 'C-6');
+  await call('PATCH', `/v1/me/addresses/${a.id}`, { token: cust, body: { ...addr, pincode: '12' }, expect: 400 });
+  await call('PATCH', `/v1/me/addresses/a_nope`, { token: cust, body: addr, expect: 404 });
+
+  // Vendor edits details; stays approved; phone is ignored.
+  const ve = await call('PATCH', '/v1/vendor/me', { token: ctx.ven, body: { shopName: 'Clean Wave Laundry & Co', phone: '9000000000' } });
+  assert.equal(ve.shopName, 'Clean Wave Laundry & Co');
+  assert.equal(ve.status, 'approved');
+  assert.equal(ve.accountNumber, 'XXXXXX4412');
+  await call('PATCH', '/v1/vendor/me', { token: ctx.ven, body: { ifsc: 'bad' }, expect: 400 });
+  await call('PATCH', '/v1/vendor/me', { token: ctx.ven, body: { shopName: 'Clean Wave Laundry' } });
+
+  const rates = await call('GET', '/v1/vendor/rates', { token: ctx.ven });
+  assert.equal(rates.find((r) => r.itemId === 'under').group, 'Wash & fold');
+  assert.equal(rates.find((r) => r.itemId === 'shoes').unit, 'pair');
+
+  // No laundry online: order waits, flagged for the admin.
+  await call('PUT', '/v1/vendor/punch', { token: ctx.ven, body: { punchedIn: false } });
+  const slot = (await call('GET', `/v1/availability?addressId=${a.id}`, { token: cust })).slots.find((s) => !s.full);
+  const i = await call('POST', '/v1/orders', { token: cust, body: { speed: 'standard', addressId: a.id, counts: { shirt: 1 }, photos: ['u1', 'u2'], slotId: slot.id } });
+  const o = await call('POST', `/v1/orders/${i.orderId}/payment`, {
+    token: cust,
+    body: { success: true, method: 'upi', gatewayOrderId: i.gatewayOrderId, paymentId: 'p', signature: 'mock' },
+  });
+  assert.equal(o.status, 'awaitingLaundry');
+  const adm = await call('GET', `/v1/admin/orders/${o.id}`, { token: admin });
+  assert.match(adm.order.needsAttention, /no_laundry_available/);
+  await call('PUT', '/v1/vendor/punch', { token: ctx.ven, body: { punchedIn: true } });
+
+  // Can't delete with an active order.
+  const busy = await call('DELETE', '/v1/me', { token: cust, expect: 409 });
+  assert.equal(busy.error.code, 'active_orders');
+  await call('POST', `/v1/orders/${o.id}/cancel`, { token: cust });
+  await call('DELETE', `/v1/me/addresses/${a.id}`, { token: cust });
+  assert.equal((await call('GET', '/v1/me/addresses', { token: cust })).length, 0);
+  await call('DELETE', '/v1/me', { token: cust });
+  await call('GET', '/v1/me', { token: cust, expect: 401 });
+  // Order kept for the books; the number can sign up again as a new user.
+  assert.equal((await call('GET', `/v1/admin/orders/${o.id}`, { token: admin })).order.status, 'cancelled');
+  const again = await login('9820033333');
+  assert.equal(again.user.role, null);
+  assert.equal(again.user.name, null);
+
+  // A laundry deleting itself is unlisted.
+  const l = (await login('9930000003')).token;
+  await call('POST', '/v1/me/role', { token: l, body: { role: 'laundry' } });
+  await call('POST', '/v1/vendor/application', { token: l, body: { shopName: 'Gone', ownerName: 'X', address: 'Y', lat: 19.1, lng: 72.9 } });
+  await call('DELETE', '/v1/me', { token: l });
+  const vs = await call('GET', '/v1/admin/vendors?status=deleted', { token: admin });
+  assert.equal(vs.length, 1);
+  assert.equal(vs[0].accountNumber, null);
+});
+
 test('logout ends the session', async () => {
   await call('POST', '/v1/auth/logout', { token: ctx.cust, body: {} });
   await call('GET', '/v1/me', { token: ctx.cust, expect: 401 });

@@ -66,13 +66,10 @@ vendorRoutes.get('/me', async (req, res) => {
   res.json(ven ? vendorJson(ven) : null);
 });
 
-// POST /v1/vendor/application  VendorProfile -> VendorProfile (status pending)
-vendorRoutes.post('/application', async (req, res) => {
-  const b = req.body;
-  const existing = await myVendor(req.user.id);
-  if (existing?.status === 'approved') throw conflict('Your laundry is already live. Contact support to change details.');
-  // Short sign-up: name, owner, address and the shop's GPS pin are required.
-  // Services default to all; documents and payout details can come later.
+/// Validates the shop details sent at sign-up or edit. Short sign-up: name,
+/// owner, address and the shop's GPS pin are required; services default to
+/// all; documents and payout details are optional and only checked when sent.
+function parseProfile(b, existing) {
   let services = v.strList(b.services, 'services').filter((s) => SERVICES.includes(s));
   if (services.length === 0) services = [...SERVICES];
   const docs = b.docs && typeof b.docs === 'object' ? b.docs : {};
@@ -108,6 +105,15 @@ vendorRoutes.post('/application', async (req, res) => {
   if (b.lat == null || b.lng == null) throw badRequest("Set the shop's location on the map", 'location_needed');
   const lat = v.num(b.lat, 'lat', { min: -90, max: 90 });
   const lng = v.num(b.lng, 'lng', { min: -180, max: 180 });
+  return { profile, lat, lng };
+}
+
+// POST /v1/vendor/application  VendorProfile -> VendorProfile (status pending)
+vendorRoutes.post('/application', async (req, res) => {
+  const b = req.body;
+  const existing = await myVendor(req.user.id);
+  if (existing?.status === 'approved') throw conflict('Your laundry is already live. Contact support to change details.');
+  const { profile, lat, lng } = parseProfile(b, existing);
   const settings = parseSettings({ ...(b.settings ?? {}), hours: b.hours ?? b.settings?.hours }, existing?.settings);
 
   const ven = await tx(async (c) => {
@@ -130,6 +136,28 @@ vendorRoutes.post('/application', async (req, res) => {
     ).rows[0];
   });
   res.json(vendorJson(ven));
+});
+
+// PATCH /v1/vendor/me  any of: shopName, ownerName, address, lat, lng, services, docs,
+// accountHolder, accountNumber, ifsc, upiId -> VendorProfile. The phone number never changes
+// (it's the account) and an approved laundry stays approved.
+vendorRoutes.patch('/me', async (req, res) => {
+  const ven = await myVendor(req.user.id);
+  if (!ven || ven.status === 'deleted') throw notFound('Laundry not found');
+  const p = ven.profile;
+  const current = {
+    shopName: p.shopName, ownerName: p.ownerName, address: p.address, services: p.services,
+    lat: ven.lat, lng: ven.lng, accountHolder: p.accountHolder, accountNumber: p.accountNumber,
+    ifsc: p.ifsc, upiId: p.upiId,
+  };
+  const body = { ...(req.body ?? {}) };
+  delete body.phone;
+  const { profile, lat, lng } = parseProfile({ ...current, ...body }, ven);
+  const r = await one(
+    `UPDATE vendors SET profile = $2, lat = $3, lng = $4, updated_at = now() WHERE id = $1 RETURNING *`,
+    [ven.id, JSON.stringify(profile), lat, lng],
+  );
+  res.json(vendorJson(r));
 });
 
 // PATCH /v1/vendor/settings  VendorSettings -> VendorSettings
@@ -387,10 +415,10 @@ vendorRoutes.put('/capacity/today', async (req, res) => {
   res.json(await saveSettings(ven, { ...s, todayCapacity: { date: ymd(new Date()), pieces } }));
 });
 
-// GET /v1/vendor/rates -> [{ itemId, name, rate }]  The laundry's own rates (payouts). Never shown to customers.
+// GET /v1/vendor/rates -> [{ itemId, name, group, unit, rate }]  The laundry's own rates (payouts). Never shown to customers.
 async function ratesFor(vendorId) {
   const [catalog, mine] = await Promise.all([getCatalog(), vendorRateMap(vendorId)]);
-  return catalog.map((it) => ({ itemId: it.id, name: it.name, rate: mine[it.id] ?? it.rate }));
+  return catalog.map((it) => ({ itemId: it.id, name: it.name, group: it.group, unit: it.unit, rate: mine[it.id] ?? it.rate }));
 }
 
 vendorRoutes.get('/rates', async (req, res) => {

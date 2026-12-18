@@ -7,6 +7,7 @@ import { areaOf } from '../lib/serialize.js';
 import { financialYear } from '../lib/slots.js';
 import { capacityToday, closedForToday, normalizeSettings, openNow } from '../lib/vendorHours.js';
 import { providers } from '../providers/index.js';
+import { notify } from '../providers/notify.js';
 
 /// Same order as the app's OrderStatus enum.
 export const STATUSES = [
@@ -175,7 +176,13 @@ export async function assignAndDispatch(client, o) {
   if (!v) {
     o.vendor_id = null;
     o.data.laundry = null;
-    o.data.needsAttention = 'no_laundry_available';
+    // No auto-cancel: alert every approved laundry and flag it for the admin to call them.
+    o.data.needsAttention = 'no_laundry_available: call laundries';
+    const all = (
+      await client.query(`SELECT v.id, v.profile, u.phone FROM vendors v JOIN users u ON u.id = v.user_id WHERE v.status = 'approved'`)
+    ).rows;
+    await notify.noLaundryForOrder(o, all).catch((e) => console.error('[notify]', e.message));
+    o.data.alertedLaundriesAt = new Date().toISOString();
     return setStatus(client, o, 'awaitingLaundry');
   }
   o.vendor_id = v.id;

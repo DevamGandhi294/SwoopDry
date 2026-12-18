@@ -56,6 +56,13 @@ is punched out automatically at closing time. Laundry payouts use the laundry's 
 an optional `readyBy` time (Standard only). Also: `GET /v1/vendor/orders?scope=history`,
 `GET /v1/vendor/stats`, `POST /v1/vendor/orders/:id/tickets`.
 
+If no laundry can take a paid order, it waits in `awaitingLaundry`: every approved laundry is
+alerted (logged now, Firebase push later) and the admin sees it in `?attention=1` to call them.
+No auto-cancel. `DELETE /v1/me` deletes an account (refused while orders are active): personal
+details and addresses are removed, the number can sign up again, orders and invoices are kept,
+and a laundry is unlisted. Addresses support `PATCH`/`DELETE /v1/me/addresses/:id`; laundries
+edit their details with `PATCH /v1/vendor/me` (phone never changes).
+
 Cancel is free until pickup; the refund goes to the customer's Swoopdry wallet for now.
 
 Guests (not signed in) can read `/v1/catalog/items`, `/v1/catalog/services`, `/v1/zones/check` and `GET /v1/availability` without `addressId` (general Express status and slots). Everything else needs a sign-in.
