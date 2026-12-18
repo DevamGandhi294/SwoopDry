@@ -12,22 +12,23 @@ import {
   lockOrder,
   saveOrder,
   setStatus,
+  usageToday,
+  vendorRateMap,
 } from '../services/orders.js';
+import { getCatalog } from '../settings.js';
+import {
+  capacityToday,
+  closedForToday,
+  normalizeSettings,
+  openNow,
+  todayHours,
+  validHours,
+  ymd,
+} from '../lib/vendorHours.js';
 
 export const vendorRoutes = Router();
 
 const SERVICES = ['Wash & iron', 'Wash & fold', 'Iron only', 'Shoes', 'Dry clean'];
-const DEFAULT_SETTINGS = {
-  accepting: true,
-  autoAccept: true,
-  express: true,
-  expressSlots: 6,
-  capacityPieces: 300,
-  radiusKm: 5,
-  opens: '8:00 AM',
-  closes: '9:00 PM',
-  days: [1, 2, 3, 4, 5, 6, 7],
-};
 const DEFAULT_RATE_CARD = {
   'Shirt / T-shirt / pant': 40,
   Undergarment: 12,
@@ -45,19 +46,16 @@ async function liveVendor(req) {
   return ven;
 }
 
-function parseSettings(s = {}, base = DEFAULT_SETTINGS) {
-  const out = { ...base };
-  for (const k of ['accepting', 'autoAccept', 'express']) if (typeof s[k] === 'boolean') out[k] = s[k];
-  if (s.expressSlots != null) out.expressSlots = v.int(s.expressSlots, 'expressSlots', { min: 0, max: 100 });
+/// Settings the laundry edits. punchedIn and todayCapacity have their own endpoints and are kept as they are.
+function parseSettings(s = {}, base = {}) {
+  const out = normalizeSettings(base);
+  for (const k of ['autoAccept', 'express']) if (typeof s[k] === 'boolean') out[k] = s[k];
+  if (s.expressSlots != null) out.expressSlots = v.int(s.expressSlots, 'expressSlots', { min: 0, max: 500 });
   if (s.capacityPieces != null) out.capacityPieces = v.int(s.capacityPieces, 'capacityPieces', { min: 0, max: 100000 });
   if (s.radiusKm != null) out.radiusKm = v.num(s.radiusKm, 'radiusKm', { min: 0.5, max: 50 });
-  if (s.opens != null) out.opens = v.str(s.opens, 'opens', { max: 20 });
-  if (s.closes != null) out.closes = v.str(s.closes, 'closes', { max: 20 });
-  if (s.days != null) {
-    if (!Array.isArray(s.days) || s.days.some((d) => !Number.isInteger(d) || d < 1 || d > 7)) {
-      throw badRequest('days must be 1-7');
-    }
-    out.days = [...new Set(s.days)].sort();
+  if (s.hours != null) {
+    if (!validHours(s.hours)) throw badRequest('Opening hours are not valid (use HH:MM, open before close)', 'bad_hours');
+    out.hours = { ...out.hours, ...s.hours };
   }
   return out;
 }
@@ -110,7 +108,7 @@ vendorRoutes.post('/application', async (req, res) => {
   if (b.lat == null || b.lng == null) throw badRequest("Set the shop's location on the map", 'location_needed');
   const lat = v.num(b.lat, 'lat', { min: -90, max: 90 });
   const lng = v.num(b.lng, 'lng', { min: -180, max: 180 });
-  const settings = parseSettings(b.settings, existing?.settings ?? DEFAULT_SETTINGS);
+  const settings = parseSettings({ ...(b.settings ?? {}), hours: b.hours ?? b.settings?.hours }, existing?.settings);
 
   const ven = await tx(async (c) => {
     if (!req.user.name) await c.query('UPDATE users SET name = $2 WHERE id = $1', [req.user.id, profile.ownerName]);
@@ -138,14 +136,23 @@ vendorRoutes.post('/application', async (req, res) => {
 vendorRoutes.patch('/settings', async (req, res) => {
   const ven = await myVendor(req.user.id);
   if (!ven) throw notFound('Laundry not found');
-  const settings = parseSettings(req.body, ven.settings);
+  const settings = parseSettings(req.body ?? {}, ven.settings);
   await query('UPDATE vendors SET settings = $2, updated_at = now() WHERE id = $1', [ven.id, JSON.stringify(settings)]);
   res.json(settings);
 });
 
 // GET /v1/vendor/orders -> [Order] active orders, express first, then by promise time
+// GET /v1/vendor/orders?scope=history -> delivered and cancelled orders, newest first
 vendorRoutes.get('/orders', async (req, res) => {
   const ven = await liveVendor(req);
+  if (req.query.scope === 'history') {
+    const rows = await many(
+      `SELECT * FROM orders WHERE vendor_id = $1 AND status IN ('delivered', 'cancelled')
+       ORDER BY updated_at DESC LIMIT 200`,
+      [ven.id],
+    );
+    return res.json(rows.map((o) => orderJson(o, 'vendor')));
+  }
   const rows = await many(
     `SELECT * FROM orders WHERE vendor_id = $1 AND status = ANY($2::text[])
      ORDER BY (speed = 'express') DESC, promised_by ASC`,
@@ -165,10 +172,20 @@ async function withVendorOrder(req, fn) {
   });
 }
 
-// POST /v1/vendor/orders/:id/accept -> Order
+// POST /v1/vendor/orders/:id/accept { readyBy? } -> Order
+// readyBy (ISO time, Standard only) becomes the order's promised time. Express keeps its fixed promise.
 vendorRoutes.post('/orders/:id/accept', async (req, res) => {
+  const readyBy = req.body?.readyBy ? new Date(req.body.readyBy) : null;
+  if (readyBy && (Number.isNaN(readyBy.getTime()) || readyBy <= new Date())) {
+    throw badRequest('Ready-by time must be in the future', 'bad_ready_by');
+  }
   const o = await withVendorOrder(req, async (c, o) => {
     assertStatus(o, ['awaitingLaundry'], 'This order is already accepted');
+    if (readyBy && o.speed === 'standard') {
+      o.data.readyBy = readyBy.toISOString();
+      o.promised_by = readyBy;
+      await c.query('UPDATE orders SET promised_by = $2 WHERE id = $1', [o.id, readyBy]);
+    }
     await setStatus(c, o, 'riderToPickup', 'accepted');
     await bookRide(c, o, 'pickup');
   });
@@ -322,4 +339,117 @@ vendorRoutes.post('/staff', async (req, res) => {
     [ven.id, JSON.stringify(staff)],
   );
   res.json(staff);
+});
+
+// --------------------------------------------------------------- round 3
+
+const VENDOR_TICKET_TYPES = ['Clothes missing', 'Customer issue', 'Delivery problem', 'Other'];
+
+// POST /v1/vendor/orders/:id/tickets { type, description, photos }
+vendorRoutes.post('/orders/:id/tickets', async (req, res) => {
+  const type = v.oneOf(req.body?.type, 'type', VENDOR_TICKET_TYPES);
+  const description = v.str(req.body?.description, 'description', { required: false, max: 2000 });
+  const photos = v.strList(req.body?.photos, 'photos', { max: 6 });
+  await withVendorOrder(req, async (c, o) => {
+    await c.query(
+      `INSERT INTO tickets (order_id, user_id, type, items, photos, description, source)
+       VALUES ($1, $2, $3, '[]', $4, $5, 'vendor')`,
+      [o.id, req.user.id, type, JSON.stringify(photos), description],
+    );
+    o.data.vendorIssue = true;
+    o.data.needsAttention = `laundry reported: ${type}`;
+  });
+  res.json({ ok: true });
+});
+
+/// Saves settings and returns them.
+async function saveSettings(ven, settings) {
+  await query('UPDATE vendors SET settings = $2, updated_at = now() WHERE id = $1', [ven.id, JSON.stringify(settings)]);
+  return settings;
+}
+
+// PUT /v1/vendor/punch { punchedIn } -> VendorSettings. Auto punch-out happens at closing time.
+vendorRoutes.put('/punch', async (req, res) => {
+  const ven = await liveVendor(req);
+  if (typeof req.body?.punchedIn !== 'boolean') throw badRequest('punchedIn must be true or false');
+  const s = normalizeSettings(ven.settings);
+  if (req.body.punchedIn && closedForToday(s)) {
+    throw conflict('Your shop is closed for today. Check your opening hours.', 'closed_today');
+  }
+  res.json(await saveSettings(ven, { ...s, punchedIn: req.body.punchedIn }));
+});
+
+// PUT /v1/vendor/capacity/today { pieces } -> VendorSettings
+vendorRoutes.put('/capacity/today', async (req, res) => {
+  const ven = await liveVendor(req);
+  const pieces = v.int(req.body?.pieces, 'pieces', { min: 0, max: 100000 });
+  const s = normalizeSettings(ven.settings);
+  res.json(await saveSettings(ven, { ...s, todayCapacity: { date: ymd(new Date()), pieces } }));
+});
+
+// GET /v1/vendor/rates -> [{ itemId, name, rate }]  The laundry's own rates (payouts). Never shown to customers.
+async function ratesFor(vendorId) {
+  const [catalog, mine] = await Promise.all([getCatalog(), vendorRateMap(vendorId)]);
+  return catalog.map((it) => ({ itemId: it.id, name: it.name, rate: mine[it.id] ?? it.rate }));
+}
+
+vendorRoutes.get('/rates', async (req, res) => {
+  const ven = await myVendor(req.user.id);
+  if (!ven) throw notFound('Laundry not found');
+  res.json(await ratesFor(ven.id));
+});
+
+// PUT /v1/vendor/rates [{ itemId, rate }] -> [{ itemId, name, rate }]
+vendorRoutes.put('/rates', async (req, res) => {
+  const ven = await myVendor(req.user.id);
+  if (!ven) throw notFound('Laundry not found');
+  if (!Array.isArray(req.body)) throw badRequest('Send a list of { itemId, rate }');
+  const ids = new Set((await getCatalog()).map((c) => c.id));
+  const rows = req.body.map((r) => {
+    if (!ids.has(r?.itemId)) throw badRequest(`Unknown item ${r?.itemId}`);
+    return [r.itemId, v.int(r.rate, `rate for ${r.itemId}`, { min: 0, max: 100000 })];
+  });
+  await tx(async (c) => {
+    for (const [itemId, rate] of rows) {
+      await c.query(
+        `INSERT INTO vendor_rates (vendor_id, item_id, rate) VALUES ($1, $2, $3)
+         ON CONFLICT (vendor_id, item_id) DO UPDATE SET rate = $3, updated_at = now()`,
+        [ven.id, itemId, rate],
+      );
+    }
+  });
+  res.json(await ratesFor(ven.id));
+});
+
+// GET /v1/vendor/stats
+// "Completed" = packed and handed back (packed, out for delivery or delivered).
+vendorRoutes.get('/stats', async (req, res) => {
+  const ven = await liveVendor(req);
+  const s = normalizeSettings(ven.settings);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const monday = new Date(today.getTime() - ((today.getDay() + 6) % 7) * 86_400_000);
+  const done = await one(
+    `SELECT count(*) FILTER (WHERE packed >= $2)::int AS today,
+            count(*) FILTER (WHERE packed >= $3)::int AS week,
+            count(*)::int AS total
+     FROM (SELECT (data->'timestamps'->>'packed')::timestamptz AS packed FROM orders
+           WHERE vendor_id = $1 AND status IN ('packed', 'outForDelivery', 'delivered')) x`,
+    [ven.id, today, monday],
+  );
+  const use = await usageToday(ven.id);
+  const h = todayHours(s, now);
+  res.json({
+    completedToday: done.today,
+    completedWeek: done.week,
+    completedTotal: done.total,
+    piecesToday: use.pieces,
+    todayCapacity: capacityToday(s, now),
+    expressToday: use.express,
+    expressLimit: s.expressSlots,
+    punchedIn: s.punchedIn && !closedForToday(s, now),
+    openNow: openNow(s, now),
+    opensAt: h?.open ?? null,
+    closesAt: h?.close ?? null,
+  });
 });

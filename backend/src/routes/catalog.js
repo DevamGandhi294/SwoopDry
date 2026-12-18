@@ -6,7 +6,7 @@ import { checkZone, distanceKm } from '../lib/geo.js';
 import { PLACES } from '../lib/places.js';
 import { buildSlots, expressOpenNow, hourLabel } from '../lib/slots.js';
 import * as v from '../lib/validate.js';
-import { candidateVendors, expressCapacityLeft } from '../services/orders.js';
+import { candidateVendors } from '../services/orders.js';
 import { getCatalog, getSetting } from '../settings.js';
 
 export const catalogRoutes = Router();
@@ -78,19 +78,11 @@ catalogRoutes.post('/waitlist', requireUser, async (req, res) => {
 export async function serviceStatus(address) {
   const service = await getSetting('service');
   const now = new Date();
-  // No address (guest home screen): Express is open if any laundry can take it.
-  const vendors = address
-    ? (await candidateVendors(address.lat, address.lng, { express: true })).slice(0, 1)
-    : await candidateVendors(0, 0, { express: true });
-  let expressAvailable = false;
-  if (expressOpenNow(now, service)) {
-    for (const ven of vendors) {
-      if ((await expressCapacityLeft(ven)) > 0) {
-        expressAvailable = true;
-        break;
-      }
-    }
-  }
+  // Express is open if some laundry is punched in, open and under its Express
+  // limit (with no address, e.g. the guest home screen, any laundry counts).
+  const p = address ?? { lat: 0, lng: 0 };
+  const expressAvailable =
+    expressOpenNow(now, service) && (await candidateVendors(p.lat, p.lng, { express: true })).length > 0;
   return {
     expressAvailable,
     expressOpenTill: hourLabel(service.expressCloseHour),

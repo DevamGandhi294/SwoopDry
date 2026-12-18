@@ -48,6 +48,14 @@ Point the app at it: `flutter run --dart-define=USE_MOCK=false --dart-define=API
 4. Rider events (picked up, out for delivery, delivered) will come from Porter/Borzo webhooks.
    On the mock, push them with the admin endpoints below. Delivered orders get an invoice number.
 
+Laundries get orders only while they are **punched in** (`PUT /v1/vendor/punch`), inside
+their opening `hours` for today, under today's piece capacity (`PUT /v1/vendor/capacity/today`,
+else `capacityPieces`) and, for Express, under the daily Express limit (`expressSlots`). Everyone
+is punched out automatically at closing time. Laundry payouts use the laundry's own rates
+(`GET/PUT /v1/vendor/rates`, hidden from customers). A laundry with auto-accept off accepts with
+an optional `readyBy` time (Standard only). Also: `GET /v1/vendor/orders?scope=history`,
+`GET /v1/vendor/stats`, `POST /v1/vendor/orders/:id/tickets`.
+
 Cancel is free until pickup; the refund goes to the customer's Swoopdry wallet for now.
 
 Guests (not signed in) can read `/v1/catalog/items`, `/v1/catalog/services`, `/v1/zones/check` and `GET /v1/availability` without `addressId` (general Express status and slots). Everything else needs a sign-in.

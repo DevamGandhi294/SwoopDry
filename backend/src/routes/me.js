@@ -77,12 +77,13 @@ meRoutes.post('/addresses', requireRole('customer'), async (req, res) => {
     label: ['home', 'work', 'other'].includes(b.label) ? b.label : 'home',
     building: v.str(b.building, 'building', { max: 200 }),
     area: v.str(b.area, 'area', { max: 200 }),
-    city: v.str(b.city, 'city', { required: false, max: 60 }) ?? 'Mumbai',
-    pincode: v.str(b.pincode, 'pincode', { required: false, max: 10 }) ?? '',
+    city: v.str(b.city, 'city', { max: 60 }),
+    pincode: v.str(b.pincode, 'pincode', { max: 6 }),
     landmark: v.str(b.landmark, 'landmark', { required: false, max: 200 }),
     lat: v.num(b.lat, 'lat', { min: -90, max: 90 }),
     lng: v.num(b.lng, 'lng', { min: -180, max: 180 }),
   };
+  if (!/^[1-9]\d{5}$/.test(data.pincode)) throw badRequest('Enter a 6-digit pincode', 'bad_pincode');
   let id = typeof b.id === 'string' && b.id ? b.id : null;
   if (id) {
     const own = await one('SELECT id FROM addresses WHERE id = $1 AND user_id = $2', [id, req.user.id]);

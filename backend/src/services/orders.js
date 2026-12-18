@@ -1,10 +1,11 @@
 import crypto from 'node:crypto';
-import { many, one, pool } from '../db.js';
+import { many, pool } from '../db.js';
 import { badRequest, conflict } from '../lib/errors.js';
 import { distanceKm, round1 } from '../lib/geo.js';
 import { newId } from '../lib/ids.js';
 import { areaOf } from '../lib/serialize.js';
 import { financialYear } from '../lib/slots.js';
+import { capacityToday, closedForToday, normalizeSettings, openNow } from '../lib/vendorHours.js';
 import { providers } from '../providers/index.js';
 
 /// Same order as the app's OrderStatus enum.
@@ -66,29 +67,61 @@ export function newPickupCode() {
   return String(1000 + crypto.randomInt(9000));
 }
 
-/// Approved, accepting laundries, nearest first.
-export async function candidateVendors(lat, lng, { express = false } = {}) {
+/// Pieces and Express orders a laundry has taken today (paid, not cancelled).
+export async function usageToday(vendorId, db = pool) {
+  const r = await db.query(
+    `SELECT COALESCE(sum((data->'bill'->>'pieces')::int), 0)::int AS pieces,
+            count(*) FILTER (WHERE speed = 'express')::int AS express
+     FROM orders WHERE vendor_id = $1 AND status <> ALL($2::text[])
+       AND (created_at AT TIME ZONE 'Asia/Kolkata')::date = (now() AT TIME ZONE 'Asia/Kolkata')::date`,
+    [vendorId, [...HIDDEN_STATUSES, 'cancelled']],
+  );
+  return r.rows[0];
+}
+
+/// Laundries that can take an order right now, nearest first: approved,
+/// punched in, inside today's hours, under today's piece capacity and (for
+/// Express) under the daily Express limit. Capacity is never shown to customers.
+export async function candidateVendors(lat, lng, { express = false, pieces = 0 } = {}) {
   const rows = await many(`SELECT v.*, u.phone FROM vendors v JOIN users u ON u.id = v.user_id
                            WHERE v.status = 'approved'`);
-  return rows
-    .filter((v) => v.settings?.accepting !== false)
-    .filter((v) => !express || v.settings?.express !== false)
-    .map((v) => ({ ...v, distanceKm: v.lat != null ? distanceKm(lat, lng, v.lat, v.lng) : 999 }))
-    .sort((a, b) => a.distanceKm - b.distanceKm);
+  const now = new Date();
+  const out = [];
+  for (const row of rows) {
+    const s = normalizeSettings(row.settings);
+    if (!s.punchedIn || !openNow(s, now)) continue;
+    if (express && !s.express) continue;
+    const use = await usageToday(row.id);
+    if (use.pieces + pieces > capacityToday(s, now)) continue;
+    if (express && use.express >= s.expressSlots) continue;
+    out.push({ ...row, settings: s, distanceKm: row.lat != null ? distanceKm(lat, lng, row.lat, row.lng) : 999 });
+  }
+  return out.sort((a, b) => a.distanceKm - b.distanceKm);
 }
 
-/// Express is open when a laundry takes express orders and has a free express slot.
-export async function expressCapacityLeft(vendor) {
-  const { n } = await one(
-    `SELECT count(*)::int AS n FROM orders WHERE vendor_id = $1 AND speed = 'express'
-     AND status = ANY($2::text[])`,
-    [vendor.id, ACTIVE_STATUSES],
-  );
-  return (vendor.settings?.expressSlots ?? 6) - n;
+/// Punches out every laundry whose closing time has passed. Runs every minute.
+export async function autoPunchOut() {
+  const rows = await many(`SELECT id, settings FROM vendors WHERE (settings->>'punchedIn')::boolean`);
+  for (const r of rows) {
+    if (closedForToday(normalizeSettings(r.settings))) {
+      await pool.query(
+        `UPDATE vendors SET settings = settings || '{"punchedIn": false}'::jsonb, updated_at = now() WHERE id = $1`,
+        [r.id],
+      );
+      console.log(`[vendor] ${r.id} punched out at closing time`);
+    }
+  }
 }
 
-function vendorPayout(lines) {
-  return lines.reduce((s, l) => s + l.rate * l.count, 0);
+/// The laundry's own per-item rates (vendor_rates), falling back to the customer rate.
+export async function vendorRateMap(vendorId, db = pool) {
+  const r = await db.query('SELECT item_id, rate FROM vendor_rates WHERE vendor_id = $1', [vendorId]);
+  return Object.fromEntries(r.rows.map((x) => [x.item_id, x.rate]));
+}
+
+export async function vendorPayoutFor(db, vendorId, lines) {
+  const rates = await vendorRateMap(vendorId, db);
+  return lines.reduce((s, l) => s + (rates[l.itemId] ?? l.rate) * l.count, 0);
 }
 
 function vendorPlace(v) {
@@ -137,7 +170,7 @@ export async function bookRide(client, o, leg) {
 /// (auto-accept on) or wait for the laundry to accept.
 export async function assignAndDispatch(client, o) {
   const a = o.data.address;
-  const vendors = await candidateVendors(a.lat, a.lng, { express: o.speed === 'express' });
+  const vendors = await candidateVendors(a.lat, a.lng, { express: o.speed === 'express', pieces: o.data.bill.pieces });
   const v = vendors[0];
   if (!v) {
     o.vendor_id = null;
@@ -151,8 +184,8 @@ export async function assignAndDispatch(client, o) {
     area: v.profile.area ?? areaOf(v.profile.address),
     distanceKm: round1(v.distanceKm),
   };
-  o.data.vendorPayout = vendorPayout(o.data.lines);
-  if (v.settings?.autoAccept === false) return setStatus(client, o, 'awaitingLaundry');
+  o.data.vendorPayout = await vendorPayoutFor(client, v.id, o.data.lines);
+  if (v.settings.autoAccept === false) return setStatus(client, o, 'awaitingLaundry');
   await setStatus(client, o, 'riderToPickup', 'accepted');
   return bookRide(client, o, 'pickup');
 }

@@ -76,6 +76,7 @@ async function uploadPhoto(token, purpose) {
 }
 
 const ctx = {};
+const ALL_DAY = Object.fromEntries(['1', '2', '3', '4', '5', '6', '7'].map((d) => [d, { open: '00:00', close: '23:59' }]));
 
 test('health and unknown routes', async () => {
   assert.deepEqual(await call('GET', '/health'), { ok: true });
@@ -130,9 +131,15 @@ test('customer sign-up, zones, address', async () => {
   ctx.addressId = a.id;
   const far = await call('POST', '/v1/me/addresses', {
     token: ctx.cust,
-    body: { id: '', label: 'other', building: 'Flat 1', area: 'Colaba', lat: 18.9067, lng: 72.8147 },
+    body: { id: '', label: 'other', building: 'Flat 1', area: 'Colaba', city: 'Mumbai', pincode: '400005', lat: 18.9067, lng: 72.8147 },
   });
   ctx.farAddressId = far.id;
+  const badPin = await call('POST', '/v1/me/addresses', {
+    token: ctx.cust,
+    body: { id: '', label: 'home', building: 'X', area: 'Powai', city: 'Mumbai', pincode: '4000', lat: 19.1, lng: 72.9 },
+    expect: 400,
+  });
+  assert.equal(badPin.error.code, 'bad_pincode');
   assert.equal((await call('GET', '/v1/me/addresses', { token: ctx.cust })).length, 2);
 
   const items = await call('GET', '/v1/catalog/items');
@@ -152,7 +159,8 @@ test('laundry signs up and admin approves', async () => {
       shopName: 'Clean Wave Laundry', ownerName: 'Imran Shaikh',
       address: 'Shop 4, Powai Plaza, Hiranandani Gardens, Powai 400076',
       lat: 19.1197, lng: 72.905, services: ['Wash & iron', 'Wash & fold'],
-      settings: { accepting: true, autoAccept: true, express: true, expressSlots: 6, capacityPieces: 300, radiusKm: 5, opens: '8:00 AM', closes: '9:00 PM', days: [1, 2, 3, 4, 5, 6, 7] },
+      settings: { autoAccept: true, express: true, expressSlots: 6, capacityPieces: 300, radiusKm: 5 },
+      hours: ALL_DAY,
       docs: { shopPhoto: doc, machinesPhoto: doc, ownerId: doc, licence: doc, gst: null },
       accountHolder: 'Clean Wave', accountNumber: '50100234414412', ifsc: 'HDFC0000123', upiId: null,
     },
@@ -172,6 +180,10 @@ test('laundry signs up and admin approves', async () => {
   assert.equal(ok.status, 'approved');
   ctx.vendorId = ok.id;
   assert.deepEqual(await call('GET', '/v1/vendor/orders', { token: ctx.ven }), []);
+  assert.equal(ok.settings.punchedIn, false);
+  assert.equal(ok.settings.hours['3'].open, '00:00');
+  const s = await call('PUT', '/v1/vendor/punch', { token: ctx.ven, body: { punchedIn: true } });
+  assert.equal(s.punchedIn, true);
 });
 
 test('standard order: book, pay, laundry flow, delivery, rating, earnings', async () => {
@@ -388,6 +400,74 @@ test('short laundry sign-up: location required, docs and bank optional', async (
   assert.equal(v.services.length, 5);
   assert.equal(v.accountNumber, null);
   await call('POST', '/v1/vendor/application', { token: r.token, body: { ...base, lat: 19.1, lng: 72.8, ifsc: 'bad' }, expect: 400 });
+});
+
+test('round 3: rates, punch, capacity, readyBy, history, tickets, stats', async () => {
+  // Private rates drive the payout; customers still pay the catalog rate.
+  const rates = await call('GET', '/v1/vendor/rates', { token: ctx.ven });
+  assert.equal(rates.find((r) => r.itemId === 'shirt').rate, 40);
+  const upd = await call('PUT', '/v1/vendor/rates', { token: ctx.ven, body: [{ itemId: 'shirt', rate: 30 }] });
+  assert.equal(upd.find((r) => r.itemId === 'shirt').rate, 30);
+  await call('PUT', '/v1/vendor/rates', { token: ctx.ven, body: [{ itemId: 'nope', rate: 1 }], expect: 400 });
+  await call('GET', '/v1/vendor/rates', { token: ctx.cust2, expect: 401 });
+
+  const cust = (await login('9820022222')).token;
+  await call('POST', '/v1/me/role', { token: cust, body: { role: 'customer' } });
+  await call('PATCH', '/v1/me', { token: cust, body: { name: 'Neha Shah' } });
+  const a = await call('POST', '/v1/me/addresses', {
+    token: cust,
+    body: { id: '', label: 'home', building: 'A-1', area: 'Powai', city: 'Mumbai', pincode: '400076', lat: 19.1176, lng: 72.906 },
+  });
+  const slot = (await call('GET', `/v1/availability?addressId=${a.id}`, { token: cust })).slots.find((s) => !s.full);
+  const book = async (counts) => {
+    const i = await call('POST', '/v1/orders', { token: cust, body: { speed: 'standard', addressId: a.id, counts, photos: ['u1', 'u2'], slotId: slot.id } });
+    return call('POST', `/v1/orders/${i.orderId}/payment`, {
+      token: cust,
+      body: { success: true, method: 'upi', gatewayOrderId: i.gatewayOrderId, paymentId: 'p', signature: 'mock' },
+    });
+  };
+
+  // Manual accept with a ready-by time (autoAccept was turned off earlier).
+  const o1 = await book({ shirt: 2 });
+  assert.equal(o1.status, 'awaitingLaundry');
+  const readyBy = new Date(Date.now() + 26 * 3600_000).toISOString();
+  const acc = await call('POST', `/v1/vendor/orders/${o1.id}/accept`, { token: ctx.ven, body: { readyBy } });
+  assert.equal(new Date(acc.promisedBy).toISOString(), readyBy);
+  assert.equal(acc.vendorPayout, 60);
+  await call('POST', `/v1/vendor/orders/${o1.id}/tickets`, { token: ctx.ven, body: { type: 'Clothes missing', description: '1 shirt short', photos: [] } });
+  await call('POST', `/v1/vendor/orders/${o1.id}/tickets`, { token: ctx.ven, body: { type: 'Bad', description: 'x' }, expect: 400 });
+
+  // Capacity: today's override below what's already taken blocks new orders.
+  const stats = await call('GET', '/v1/vendor/stats', { token: ctx.ven });
+  assert.equal(stats.punchedIn, true);
+  assert.equal(stats.openNow, true);
+  assert.equal(stats.todayCapacity, 300);
+  assert.ok(stats.piecesToday >= 2);
+  assert.ok(stats.completedTotal >= 1);
+  assert.equal(stats.expressLimit, 6);
+  await call('PUT', '/v1/vendor/capacity/today', { token: ctx.ven, body: { pieces: stats.piecesToday } });
+  const o2 = await book({ under: 1 });
+  assert.equal(o2.laundryName, null);
+  assert.equal((await call('GET', '/v1/vendor/stats', { token: ctx.ven })).todayCapacity, stats.piecesToday);
+  await call('PUT', '/v1/vendor/capacity/today', { token: ctx.ven, body: { pieces: 1000 } });
+
+  // Punched out: no new orders, Express shows closed.
+  await call('PUT', '/v1/vendor/punch', { token: ctx.ven, body: { punchedIn: false } });
+  const o3 = await book({ under: 1 });
+  assert.equal(o3.laundryName, null);
+  assert.equal((await call('GET', '/v1/availability')).expressAvailable, false);
+  await call('PUT', '/v1/vendor/punch', { token: ctx.ven, body: { punchedIn: true } });
+  assert.equal((await call('GET', '/v1/availability')).expressAvailable, true);
+
+  const hist = await call('GET', '/v1/vendor/orders?scope=history', { token: ctx.ven });
+  assert.ok(hist.length >= 1);
+  assert.ok(hist.every((o) => ['delivered', 'cancelled'].includes(o.status)));
+
+  const bad = await call('PATCH', '/v1/vendor/settings', { token: ctx.ven, body: { hours: { '1': { open: '22:00', close: '09:00' } } }, expect: 400 });
+  assert.equal(bad.error.code, 'bad_hours');
+  const closedSun = await call('PATCH', '/v1/vendor/settings', { token: ctx.ven, body: { hours: { '7': null } } });
+  assert.equal(closedSun.hours['7'], null);
+  assert.equal(closedSun.punchedIn, true);
 });
 
 test('logout ends the session', async () => {

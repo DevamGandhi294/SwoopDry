@@ -12,6 +12,7 @@ import {
   lockOrder,
   saveOrder,
   setStatus,
+  vendorPayoutFor,
 } from '../services/orders.js';
 import { DEFAULT_SETTINGS, getAllSettings, getCatalog, patchSetting } from '../settings.js';
 
@@ -115,7 +116,7 @@ adminRoutes.post('/orders/:id/assign', async (req, res) => {
     assertStatus(o, ['awaitingLaundry']);
     o.vendor_id = ven.id;
     o.data.laundry = { name: ven.profile.shopName, area: ven.profile.area ?? null, distanceKm: null };
-    o.data.vendorPayout = o.data.lines.reduce((s, l) => s + l.rate * l.count, 0);
+    o.data.vendorPayout = await vendorPayoutFor(c, ven.id, o.data.lines);
     o.data.needsAttention = null;
     if (ven.settings?.autoAccept !== false) {
       await setStatus(c, o, 'riderToPickup', 'accepted');

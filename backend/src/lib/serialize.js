@@ -1,3 +1,5 @@
+import { normalizeSettings } from './vendorHours.js';
+
 // Turn DB rows into the JSON shapes the Flutter app parses
 // (app/lib/models/*.dart and app/lib/data/remote/json_parsers.dart).
 
@@ -43,7 +45,7 @@ export function vendorJson(v) {
     lng: v.lng,
     services: p.services ?? [],
     status: v.status,
-    settings: v.settings,
+    settings: normalizeSettings(v.settings),
     accountHolder: p.accountHolder ?? null,
     // Only the last 4 digits ever leave the server.
     accountNumber: p.accountNumber ? `XXXXXX${String(p.accountNumber).slice(-4)}` : null,

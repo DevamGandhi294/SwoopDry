@@ -29,8 +29,9 @@ const profile = {
   staffPhones: [],
 };
 const settings = {
-  accepting: true, autoAccept: true, express: true, expressSlots: 6, capacityPieces: 300,
-  radiusKm: 5, opens: '8:00 AM', closes: '9:00 PM', days: [1, 2, 3, 4, 5, 6, 7],
+  autoAccept: true, express: true, expressSlots: 6, capacityPieces: 300, radiusKm: 5,
+  hours: Object.fromEntries(['1', '2', '3', '4', '5', '6', '7'].map((d) => [d, { open: '09:00', close: '21:00' }])),
+  punchedIn: true, todayCapacity: null,
 };
 await pool.query(
   `INSERT INTO vendors (id, user_id, status, profile, settings, lat, lng, submitted_at, approved_at)
