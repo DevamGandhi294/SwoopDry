@@ -29,12 +29,12 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
   bool get _matches => o.lines.every((l) => _counts[l.itemId] == l.count);
 
   Future<void> _scanLabel() async {
-    // TODO(device): scan a QR label with a camera package (e.g. mobile_scanner).
+    // Customer writes the Tracking ID on the bag; no QR in phase 1.
     final ctrl = TextEditingController();
     final id = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Order ID on the bag'),
+        title: const Text('Tracking ID on the bag'),
         content: TextField(
           controller: ctrl,
           autofocus: true,
@@ -50,7 +50,7 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
     if (id == null || !mounted) return;
     final ok = id == o.id || id == o.id.replaceAll('SD-', '');
     setState(() => _labelOk = ok);
-    toast(context, ok ? 'Label matches ${o.id}' : 'This bag is not ${o.id}. Check with the rider.');
+    toast(context, ok ? 'Tracking ID matches ${o.id}' : 'This bag is not ${o.id}. Check with the rider.');
   }
 
   Future<void> _confirm({String? note}) async {
@@ -87,12 +87,12 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
   Widget build(BuildContext context) {
     const head = TextStyle(color: SdColors.muted, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.6);
     return Scaffold(
-      appBar: AppBar(title: Text('Receive ${o.id}')),
+      appBar: AppBar(title: Text('Receive · ${o.trackingId}')),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: [
         OutlinedButton.icon(
           onPressed: _scanLabel,
-          icon: Icon(_labelOk ? Icons.check_circle : Icons.qr_code_scanner),
-          label: Text(_labelOk ? 'Bag label checked' : 'Scan bag label'),
+          icon: Icon(_labelOk ? Icons.check_circle : Icons.tag),
+          label: Text(_labelOk ? 'Tracking ID checked' : 'Check Tracking ID on the bag'),
         ),
         const SizedBox(height: 14),
         SdCard(

@@ -34,7 +34,7 @@ class VendorPendingScreen extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         ScreenIntro(
-          rejected ? 'Your laundry needs changes' : 'Your laundry is under review',
+          rejected ? 'Your vendor sign-up needs changes' : 'Your vendor sign-up is under review',
           subtitle: rejected
               ? (v.rejectReason ?? 'Our team left a note on WhatsApp.')
               : 'Our team will call you and visit the shop. This usually takes '

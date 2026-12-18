@@ -48,13 +48,20 @@ final mockServiceRates = [
   ServiceRate(title: 'Shoe cleaning', subtitle: 'Per pair', priceText: '₹200–300', kind: 'shoe'),
 ];
 
-const defaultRateCard = {
-  'Shirt / T-shirt / pant': 40,
-  'Undergarment': 12,
-  'Bedsheet / towel': 45,
-  'Iron only': 12,
-  'Shoes (pair)': 250,
-};
+/// What the vendor earns: their own rate x pieces.
+int vendorPayoutFor(List<VendorRate> rates, Map<String, int> counts) => rates.fold(
+    0, (s, r) => s + r.rate * (counts[r.itemId] ?? 0));
+
+/// Starting vendor rates (vendor edits them; customers never see them).
+List<VendorRate> defaultVendorRates() => [
+      VendorRate(itemId: 'shirt', name: 'Shirts', group: 'Wash + Iron', rate: 30),
+      VendorRate(itemId: 'tshirt', name: 'T-shirts', group: 'Wash + Iron', rate: 30),
+      VendorRate(itemId: 'pant', name: 'Pants & jeans', group: 'Wash + Iron', rate: 35),
+      VendorRate(itemId: 'under', name: 'Undergarments', group: 'Wash & fold', rate: 10),
+      VendorRate(itemId: 'sheet', name: 'Bedsheets & towels', group: 'Wash & fold', rate: 40),
+      VendorRate(itemId: 'iron', name: 'Iron only', group: 'Other', rate: 10),
+      VendorRate(itemId: 'shoes', name: 'Shoe cleaning (pair)', group: 'Other', rate: 200, unit: 'pair'),
+    ];
 
 WeeklyEarnings demoEarnings(int weekOffset) {
   final f = 1 + weekOffset * 0.07;
@@ -147,13 +154,19 @@ Order _order({
         'drying': created.add(const Duration(minutes: 150)),
       if (status.index >= OrderStatus.ironing.index)
         'ironing': created.add(const Duration(minutes: 200)),
+      if (status.index >= OrderStatus.packed.index && status != OrderStatus.cancelled)
+        'packed': created.add(speed == OrderSpeed.express
+            ? const Duration(hours: 2, minutes: 45)
+            : const Duration(hours: 6)),
       if (status == OrderStatus.delivered)
-        'delivered': created.add(const Duration(hours: 22)),
+        'delivered': created.add(speed == OrderSpeed.express
+            ? const Duration(hours: 3, minutes: 30)
+            : const Duration(hours: 22)),
     },
     paymentMethod: 'upi',
     invoiceNo: status == OrderStatus.delivered ? 'SWD/26-27/0${id.substring(3)}' : null,
     customerName: customerName,
-    vendorPayout: (bill.total * 0.8).round(),
+    vendorPayout: vendorPayoutFor(defaultVendorRates(), counts),
     hasIssue: hasIssue,
     rating: rating,
   );
@@ -213,15 +226,15 @@ void seed(MockSwoopdryApi api) {
   _order(api: api, id: 'SD-23998', owner: cPhone, speed: OrderSpeed.express,
       status: OrderStatus.delivered, counts: {'shirt': 5, 'tshirt': 3, 'under': 4},
       address: home, created: now.subtract(const Duration(days: 15)),
-      ordersBefore: 0, hasIssue: true, rating: 3);
+      ordersBefore: 0, hasIssue: true, rating: 3, customerName: 'Rohan K.');
   _order(api: api, id: 'SD-24210', owner: cPhone, speed: OrderSpeed.standard,
       status: OrderStatus.delivered,
       counts: {'shirt': 4, 'pant': 4, 'under': 10, 'shoes': 1},
-      address: home, created: now.subtract(const Duration(days: 10)), ordersBefore: 0, rating: 5);
+      address: home, created: now.subtract(const Duration(days: 10)), ordersBefore: 0, rating: 5, customerName: 'Rohan K.');
   _order(api: api, id: 'SD-24533', owner: cPhone, speed: OrderSpeed.standard,
       status: OrderStatus.delivered,
       counts: {'shirt': 8, 'tshirt': 6, 'pant': 4, 'under': 8},
-      address: home, created: now.subtract(const Duration(days: 6)), ordersBefore: 1, rating: 5);
+      address: home, created: now.subtract(const Duration(days: 6)), ordersBefore: 1, rating: 5, customerName: 'Rohan K.');
   final active = _order(api: api, id: 'SD-24817', owner: cPhone, speed: OrderSpeed.express,
       status: OrderStatus.pickedUp,
       counts: {'shirt': 6, 'tshirt': 4, 'pant': 3, 'under': 8, 'sheet': 1},
@@ -252,6 +265,17 @@ void seed(MockSwoopdryApi api) {
       address: other, created: now.subtract(const Duration(hours: 3)),
       ordersBefore: 4, customerName: 'Aman V.');
 
+  _order(api: api, id: 'SD-24780', owner: oPhone, speed: OrderSpeed.express,
+      status: OrderStatus.delivered,
+      counts: {'shirt': 4, 'tshirt': 4, 'under': 6},
+      address: other, created: now.subtract(const Duration(hours: 5)),
+      ordersBefore: 4, customerName: 'Aman V.', rating: 5);
+  _order(api: api, id: 'SD-24771', owner: oPhone, speed: OrderSpeed.standard,
+      status: OrderStatus.delivered,
+      counts: {'shirt': 5, 'pant': 5, 'under': 10, 'sheet': 2},
+      address: other, created: now.subtract(const Duration(hours: 23)),
+      ordersBefore: 4, customerName: 'Priya N.', rating: 4);
+
   // Approved laundry.
   const vPhone = '9930055210';
   api.users[vPhone] = AppUser(
@@ -264,7 +288,7 @@ void seed(MockSwoopdryApi api) {
     lng: 72.9050,
     services: {'Wash & iron', 'Wash & fold', 'Iron only', 'Shoes'},
     status: VendorStatus.approved,
-    settings: VendorSettings(),
+    settings: VendorSettings(punchedIn: true, punchedInAt: now.subtract(const Duration(hours: 2))),
     accountHolder: 'Clean Wave Laundry',
     accountNumber: '50100234414412',
     ifsc: 'HDFC0000123',
@@ -274,7 +298,6 @@ void seed(MockSwoopdryApi api) {
     onTimePct: 98,
     countIssuePct: 0.4,
     reworkPct: 1.1,
-    rateCard: defaultRateCard,
     staffPhones: ['9876500001', '9876500002'],
   );
 }

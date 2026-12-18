@@ -28,7 +28,7 @@ class _EarningsTabState extends State<EarningsTab> {
         final maxDay = e.daily.map((d) => d.$2).fold<int>(1, (a, b) => a > b ? a : b);
         return ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 24), children: [
           Row(children: [
-            const Text('Earnings', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+            const Text('Income', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
             const Spacer(),
             IconButton(onPressed: () => setState(() => _week--), icon: const Icon(Icons.chevron_left)),
             IconButton(

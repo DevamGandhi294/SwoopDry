@@ -20,10 +20,10 @@ class OrderDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final api = context.read<Session>().api;
     return Scaffold(
-      appBar: AppBar(title: Text(orderId)),
+      appBar: AppBar(title: Text('Tracking ID · $orderId')),
       body: FutureView<Order>(
         load: () => api.getOrder(orderId),
-        builder: (context, o, _) {
+        builder: (context, o, reload) {
           final ts = o.timestamps;
           Widget row(String k, String v) => Padding(
                 padding: const EdgeInsets.symmetric(vertical: 5),
@@ -38,9 +38,11 @@ class OrderDetailScreen extends StatelessWidget {
                   ),
                 ]),
               );
-          final canReport = o.status == OrderStatus.delivered &&
-              ts['delivered'] != null &&
-              DateTime.now().difference(ts['delivered']!) < const Duration(hours: 48);
+          // Active orders (e.g. delivery problem) or up to 48 h after delivery.
+          final canReport = o.status.isActive ||
+              (o.status == OrderStatus.delivered &&
+                  ts['delivered'] != null &&
+                  DateTime.now().difference(ts['delivered']!) < const Duration(hours: 48));
           return ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 24), children: [
             Row(children: [
               orderStatusBadge(o),
@@ -92,10 +94,17 @@ class OrderDetailScreen extends StatelessWidget {
               onPressed: () => startBooking(context, o.speed, copyFrom: o),
               child: const Text('Book again'),
             ),
-            if (canReport)
+            if (o.hasIssue)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text('Issue reported. Our team will reply on WhatsApp.',
+                    textAlign: TextAlign.center, style: TextStyle(color: SdColors.warn)),
+              )
+            else if (canReport)
               TextButton(
                 onPressed: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => ReportScreen(order: o))),
+                    .push(MaterialPageRoute(builder: (_) => ReportScreen(order: o)))
+                    .then((_) => reload()),
                 child: const Text('Report a problem'),
               ),
           ]);

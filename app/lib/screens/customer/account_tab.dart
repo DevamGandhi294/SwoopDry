@@ -30,7 +30,7 @@ class AccountTab extends StatelessWidget {
         ),
         TextButton(
           onPressed: s.logout,
-          child: const Text('Run a laundry? Partner sign-in'),
+          child: const Text('Run a laundry? Vendor sign-in'),
         ),
         const SizedBox(height: 16),
       ]);

@@ -50,29 +50,38 @@ bedsheets ₹50, iron only ₹12, shoes ₹250/pair).
 ## Screens built
 
 **Sign in:** 01 splash (restores saved login), 02 WhatsApp number with **Skip** (customers browse
-as a guest) and a **"Run a laundry? Partner sign-in"** link, 03 six-box OTP. There is no role
-question: normal sign-in makes a customer, the partner link makes a laundry; a number that
+as a guest) and a **"Run a laundry? Vendor sign-in"** link, 03 six-box OTP. There is no role
+question: normal sign-in makes a customer, the vendor link makes a vendor; a number that
 already has a role keeps it.
 
 **Guest mode:** after Skip, Home shows prices and the booking buttons. A guest counts clothes
 and takes the 2 photos; at "Next" the app asks for WhatsApp login, name and pickup address
 (with the zone check), then the pickup time and payment. The counts and photos are kept.
 
-**Customer:** 05 your details, 06 pickup address with zone check, 06b not serviceable + waitlist,
+**Customer:** 05 your details, 06 pickup address with zone check (address line, area, city, 6-digit pin code required; landmark optional), 06b not serviceable + waitlist,
 07 home (highlighted ongoing order with Track button, "Book Express" / "Book Standard" buttons, per-piece rates),
 08 count clothes with live total, 09 two photos, 10 pickup time (Express now / Standard slots),
-11 pay (bill, UPI/card/wallet, price locked), 12 live tracking with rider + bag ID + pickup code + cancel,
+11 pay (bill, UPI/card/wallet, price locked), 12 live tracking with rider + Tracking ID (written on the bag, no QR) + pickup code + cancel,
 13 at the laundry (your count vs laundry count, photos, flags, timeline),
-14 delivered (packing photo, confirm items, rating), 15 report a problem,
+14 delivered (packing photo, confirm items, rating), 15 report a problem (clothes missing, damaged, vendor problem, delivery problem…; on active orders and up to 48 h after delivery),
 16 order history with filters + book again, 17 order detail & invoice, 18 account.
 Plans/business screens are left out, as decided, until the pricing model is set.
 
-**Laundry:** one-page sign-up (laundry name, owner, GPS location of the shop, address,
-optional services; no documents needed), V3 pending approval with optional "Documents & bank", V4 shop settings (auto-saves; auto-accept on by default),
-V5 orders inbox (Incoming / In process / Ready, Accept/Decline when auto-accept is off),
-V6 receive & verify (count per type vs customer, opened-box photo, mismatch report),
-V7 process & pack (stages, countdown, flag item with photo, packed count must match),
-V8 earnings (weekly, per item type), V9 profile (stats, staff numbers).
+**Vendor** (laundries are called "Vendor" in the app). Bottom bar: Home, Orders, Income, Profile.
+- Sign-up: one page (shop name, owner, GPS location of the shop, address, weekly opening hours,
+  optional services; no documents needed). V3 pending approval with optional "Documents & bank".
+- Home: big **Punch in / Punch out** button (= online / offline; only punched-in vendors get orders,
+  the backend punches out at closing time, Home nudges when the shop is open but offline),
+  done today / this week / all time, today's load vs capacity with "Change today",
+  Express used / limit, new orders.
+- Orders: Incoming / In process / Ready / History. Every order shows its Tracking ID. When auto-accept
+  is off the vendor accepts and picks a ready-by time (Standard; Express is always 4 h).
+  History opens the full order with "Report an issue" (clothes missing, customer issue, delivery problem, other).
+- V6 receive & verify (check Tracking ID on the bag, count per type, opened-box photo, mismatch report),
+  V7 process & pack. Income = weekly earnings.
+- Profile: stats, Shop settings (auto-accept like a KOT, default daily capacity, Express limit,
+  radius, weekly hours), My rates (vendor's own per-piece rates, separate from Swoopdry prices,
+  never shown to customers), shop details, documents & bank, staff numbers.
 
 Screenshots of every screen: `tool/screenshots/out/`. Regenerate with
 `flutter test tool/screenshots/screens_test.dart --update-goldens`.
@@ -104,8 +113,9 @@ All under `/v1`, JSON, `Authorization: Bearer <token>`, errors as `{ "error": { 
 - Customer: `GET|POST /me/addresses`, `GET /catalog/items`, `GET /catalog/services`, `GET /availability?addressId=`,
   `POST /uploads` (multipart), `POST /orders` → payment intent, `POST /orders/:id/payment`,
   `GET /orders`, `GET /orders/:id`, `POST /orders/:id/cancel`, `/confirm-items`, `/rating`, `/tickets`
-- Laundry: `GET /vendor/me`, `POST /vendor/application`, `PATCH /vendor/settings`, `GET /vendor/orders`,
-  `POST /vendor/orders/:id/accept|decline|receive|stage|flags|pack`, `GET /vendor/earnings?week=`, `POST /vendor/staff`
+- Vendor: `GET /vendor/me`, `POST /vendor/application`, `PATCH /vendor/settings`, `PUT /vendor/punch`,
+  `PUT /vendor/capacity/today`, `GET /vendor/stats`, `GET|PUT /vendor/rates`, `GET /vendor/orders[?scope=history]`,
+  `POST /vendor/orders/:id/accept {readyBy}|decline|receive|stage|flags|pack|tickets`, `GET /vendor/earnings?week=`, `POST /vendor/staff`
 
 The backend must re-calculate every price (the app's bill is only for display) and
 reject an order whose `expectedTotal` differs.

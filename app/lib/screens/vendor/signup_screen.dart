@@ -7,10 +7,11 @@ import '../../state/session.dart';
 import '../../theme/colors.dart';
 import '../../widgets/common.dart';
 import '../../widgets/map_placeholder.dart';
+import 'hours_editor.dart';
 
-/// Partner sign-up: one short page. Only what's needed to start: laundry
-/// name, owner name, shop address and the shop's GPS location (the centre of
-/// the service radius). Documents and bank details are added later from
+/// Vendor sign-up: one short page. Only what's needed to start: laundry
+/// name, owner name, shop address, the shop's GPS location (the centre of
+/// the service radius) and weekly opening hours. Documents and bank details are added later from
 /// Profile; the Swoopdry team approves the laundry by hand.
 /// Also used for "Edit my details" ([existing]).
 class VendorSignupScreen extends StatefulWidget {
@@ -28,6 +29,7 @@ class _VendorSignupScreenState extends State<VendorSignupScreen> {
   late final _owner = TextEditingController(text: _e?.ownerName ?? _s.user?.name);
   late final _address = TextEditingController(text: _e?.address);
   late final Set<String> _services = {...?_e?.services};
+  late final VendorSettings _settings = _e?.settings.copy() ?? VendorSettings();
   late double? _lat = _e?.lat;
   late double? _lng = _e?.lng;
   bool _locating = false;
@@ -49,6 +51,7 @@ class _VendorSignupScreenState extends State<VendorSignupScreen> {
   }
 
   bool get _ok =>
+      _settings.hours.values.any((h) => h != null) &&
       _shop.text.trim().isNotEmpty &&
       _owner.text.trim().isNotEmpty &&
       _address.text.trim().length > 8 &&
@@ -89,7 +92,7 @@ class _VendorSignupScreenState extends State<VendorSignupScreen> {
       // None picked = offers everything; can be changed in Settings later.
       services: _services.isEmpty ? vendorServices.toSet() : _services,
       status: VendorStatus.pending,
-      settings: e?.settings ?? VendorSettings(),
+      settings: _settings,
       docs: e?.docs,
       accountHolder: e?.accountHolder,
       accountNumber: e?.accountNumber,
@@ -106,7 +109,7 @@ class _VendorSignupScreenState extends State<VendorSignupScreen> {
     final pinned = _lat != null;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.existing == null ? 'Register your laundry' : 'Laundry details'),
+        title: Text(widget.existing == null ? 'Register as a vendor' : 'Shop details'),
         actions: [
           if (widget.existing == null)
             TextButton(onPressed: _s.logout, child: const Text('Log out')),
@@ -119,7 +122,7 @@ class _VendorSignupScreenState extends State<VendorSignupScreen> {
             'visits the shop before you go live.',
             style: TextStyle(color: SdColors.muted, height: 1.4),
           ),
-        const FieldLabel('Laundry / shop name'),
+        const FieldLabel('Shop name'),
         TextField(
             controller: _shop,
             textCapitalization: TextCapitalization.words,
@@ -168,6 +171,11 @@ class _VendorSignupScreenState extends State<VendorSignupScreen> {
             maxLines: 2,
             textCapitalization: TextCapitalization.sentences,
             decoration: const InputDecoration(hintText: 'Shop no., building, street, area, pincode')),
+        const SectionTitle('Opening hours'),
+        const Text('Set your usual hours. You punch in and out each day; we remind you at opening time.',
+            style: TextStyle(color: SdColors.muted, fontSize: 12.5)),
+        const SizedBox(height: 8),
+        HoursEditor(hours: _settings.hours, onChanged: () => setState(() {})),
         const FieldLabel('Services you offer (optional)'),
         PillChoice<String>(
           options: vendorServices,
@@ -178,7 +186,7 @@ class _VendorSignupScreenState extends State<VendorSignupScreen> {
       ]),
       bottomNavigationBar: BottomActions(children: [
         BusyButton(
-          label: widget.existing == null ? 'Register laundry' : 'Save',
+          label: widget.existing == null ? 'Register as vendor' : 'Save',
           onPressed: _ok ? _submit : null,
         ),
       ]),

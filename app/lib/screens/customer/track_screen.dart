@@ -102,7 +102,7 @@ class _TrackScreenState extends State<TrackScreen> {
     }
     return Scaffold(
       appBar: AppBar(
-        title: Text('Order ${o.id}'),
+        title: Text('Tracking ID · ${o.trackingId}'),
         actions: [
           IconButton(
             tooltip: 'Order details',
@@ -122,7 +122,7 @@ class _TrackScreenState extends State<TrackScreen> {
               child: SdCard(
                 color: SdColors.limeSoft,
                 borderColor: null,
-                child: Text('Paid ${rupees(o.total)}. Write ${o.id} on your bag before the rider comes.',
+                child: Text('Paid ${rupees(o.total)}. Write Tracking ID ${o.trackingId} on your bag before the rider comes.',
                     style: const TextStyle(fontWeight: FontWeight.w600)),
               ),
             ),
@@ -191,7 +191,7 @@ class _TrackScreenState extends State<TrackScreen> {
       if (!delivering && o.status.index <= OrderStatus.riderToPickup.index) ...[
         const SizedBox(height: 12),
         Row(children: [
-          Expanded(child: _codeBox('Write on your bag', o.id)),
+          Expanded(child: _codeBox('Tracking ID · on bag', o.trackingId)),
           const SizedBox(width: 12),
           Expanded(child: _codeBox('Pickup code', o.pickupCode)),
         ]),

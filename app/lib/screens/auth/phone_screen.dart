@@ -71,12 +71,12 @@ class _PhoneScreenState extends State<PhoneScreen> {
     final title = widget.title ?? (widget.checkout
         ? 'Log in to book'
         : _partner
-            ? 'Laundry partner sign-in'
+            ? 'Vendor sign-in'
             : 'Enter your WhatsApp number');
     final subtitle = widget.subtitle ?? (widget.checkout
         ? "Your clothes and price are saved. We'll send a one-time code on WhatsApp."
         : _partner
-            ? 'Sign in or register your laundry with your WhatsApp number.'
+            ? 'Sign in or register as a vendor with your WhatsApp number.'
             : "We'll send a one-time code on WhatsApp. No password needed.");
     return Scaffold(
       appBar: widget.checkout ? AppBar() : null,
@@ -151,8 +151,8 @@ class _PhoneScreenState extends State<PhoneScreen> {
                 child: TextButton(
                   onPressed: () => setState(() => _partner = !_partner),
                   child: Text(_partner
-                      ? 'Not a laundry? Customer sign-in'
-                      : 'Run a laundry? Partner sign-in'),
+                      ? 'Not a vendor? Customer sign-in'
+                      : 'Run a laundry? Vendor sign-in'),
                 ),
               ),
             ],
@@ -176,7 +176,7 @@ class _PhoneScreenState extends State<PhoneScreen> {
                 borderColor: null,
                 child: const Text(
                   'Demo mode (no backend). Try 98200 12345 for a customer with orders, '
-                  '99300 55210 for an approved laundry, or any other number to sign up. '
+                  '99300 55210 for an approved vendor, or any other number to sign up. '
                   'The code is 123456.',
                   style: TextStyle(color: SdColors.violet, fontSize: 13, height: 1.4),
                 ),

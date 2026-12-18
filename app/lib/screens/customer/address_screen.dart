@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -27,6 +28,9 @@ class _AddressScreenState extends State<AddressScreen> {
   late final Session _s = context.read<Session>();
   final _search = TextEditingController();
   final _building = TextEditingController();
+  final _area = TextEditingController();
+  final _city = TextEditingController();
+  final _pincode = TextEditingController();
   final _landmark = TextEditingController();
   Timer? _debounce;
   List<Place> _results = [];
@@ -40,7 +44,9 @@ class _AddressScreenState extends State<AddressScreen> {
   @override
   void initState() {
     super.initState();
-    _building.addListener(() => setState(() {}));
+    for (final c in [_building, _area, _city, _pincode]) {
+      c.addListener(() => setState(() {}));
+    }
     _search.addListener(_onSearch);
   }
 
@@ -48,8 +54,9 @@ class _AddressScreenState extends State<AddressScreen> {
   void dispose() {
     _debounce?.cancel();
     _search.dispose();
-    _building.dispose();
-    _landmark.dispose();
+    for (final c in [_building, _area, _city, _pincode, _landmark]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -74,6 +81,9 @@ class _AddressScreenState extends State<AddressScreen> {
 
   Future<void> _choose(Place p) async {
     FocusScope.of(context).unfocus();
+    _area.text = p.name;
+    _city.text = p.city;
+    _pincode.text = p.pincode;
     setState(() {
       _place = p;
       _results = [];
@@ -111,15 +121,23 @@ class _AddressScreenState extends State<AddressScreen> {
         _search.clear();
       });
 
+  /// Address line, area, city and a 6-digit pin code are required;
+  /// landmark is optional.
+  bool get _formOk =>
+      _building.text.trim().length >= 3 &&
+      _area.text.trim().length >= 2 &&
+      _city.text.trim().length >= 2 &&
+      RegExp(r'^[1-9]\d{5}$').hasMatch(_pincode.text.trim());
+
   Future<void> _save() async {
     final p = _place!;
     await _s.addAddress(Address(
       id: '',
       label: _label,
       building: _building.text.trim(),
-      area: p.name,
-      city: p.city,
-      pincode: p.pincode,
+      area: _area.text.trim(),
+      city: _city.text.trim(),
+      pincode: _pincode.text.trim(),
       landmark: _landmark.text.trim().isEmpty ? null : _landmark.text.trim(),
       lat: p.lat,
       lng: p.lng,
@@ -213,7 +231,7 @@ class _AddressScreenState extends State<AddressScreen> {
               : BottomActions(children: [
                   BusyButton(
                     label: 'Save address',
-                    onPressed: _building.text.trim().isEmpty ? null : _save,
+                    onPressed: _formOk ? _save : null,
                   ),
                 ]),
     );
@@ -265,13 +283,46 @@ class _AddressScreenState extends State<AddressScreen> {
             ),
             Badge2('We serve here'),
           ]),
-          const FieldLabel('Flat / floor / building'),
+          const FieldLabel('Address line · flat, floor, building'),
           TextField(
             controller: _building,
             textCapitalization: TextCapitalization.words,
             decoration: const InputDecoration(hintText: 'B-1204, Eden Tower'),
           ),
-          const FieldLabel('Landmark for the delivery rider'),
+          const FieldLabel('Area'),
+          TextField(
+            controller: _area,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(hintText: 'Hiranandani Gardens, Powai'),
+          ),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const FieldLabel('City'),
+                TextField(
+                  controller: _city,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(hintText: 'Mumbai'),
+                ),
+              ]),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const FieldLabel('Pin code'),
+                TextField(
+                  controller: _pincode,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(6),
+                  ],
+                  decoration: const InputDecoration(hintText: '400076'),
+                ),
+              ]),
+            ),
+          ]),
+          const FieldLabel('Landmark (optional)'),
           TextField(
             controller: _landmark,
             decoration: const InputDecoration(hintText: 'Opposite Galleria gate 2'),

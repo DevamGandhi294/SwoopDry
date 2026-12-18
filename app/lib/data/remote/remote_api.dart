@@ -54,6 +54,7 @@ class RemoteSwoopdryApi implements SwoopdryApi {
   Future<dynamic> _get(String p, [Map<String, String>? q]) => _send('GET', p, query: q);
   Future<dynamic> _post(String p, [Object? b]) => _send('POST', p, body: b ?? {});
   Future<dynamic> _patch(String p, Object b) => _send('PATCH', p, body: b);
+  Future<dynamic> _put(String p, Object b) => _send('PUT', p, body: b);
 
   // ------------------------------------------------------------------ auth
   @override
@@ -246,12 +247,56 @@ class RemoteSwoopdryApi implements SwoopdryApi {
           await _patch('/vendor/settings', s.toJson()) as Map<String, dynamic>);
 
   @override
+  Future<VendorSettings> setPunchedIn(bool on) async => parseVendorSettings(
+      await _put('/vendor/punch', {'punchedIn': on}) as Map<String, dynamic>);
+
+  @override
+  Future<VendorSettings> setTodayCapacity(int pieces) async =>
+      parseVendorSettings(await _put('/vendor/capacity/today', {'pieces': pieces})
+          as Map<String, dynamic>);
+
+  @override
+  Future<VendorStats> getVendorStats() async =>
+      VendorStats.fromJson(await _get('/vendor/stats') as Map<String, dynamic>);
+
+  @override
+  Future<List<VendorRate>> getVendorRates() async =>
+      ((await _get('/vendor/rates')) as List)
+          .map((e) => VendorRate.fromJson(e as Map<String, dynamic>))
+          .toList();
+
+  @override
+  Future<List<VendorRate>> saveVendorRates(List<VendorRate> rates) async =>
+      ((await _put('/vendor/rates', rates.map((r) => r.toJson()).toList()))
+              as List)
+          .map((e) => VendorRate.fromJson(e as Map<String, dynamic>))
+          .toList();
+
+  @override
   Future<List<Order>> getVendorOrders() async =>
       ((await _get('/vendor/orders')) as List).map(parseOrder).toList();
 
   @override
-  Future<Order> acceptOrder(String id) async =>
-      parseOrder(await _post('/vendor/orders/$id/accept'));
+  Future<List<Order>> getVendorOrderHistory() async =>
+      ((await _get('/vendor/orders', {'scope': 'history'})) as List)
+          .map(parseOrder)
+          .toList();
+
+  @override
+  Future<Order> acceptOrder(String id, {DateTime? readyBy}) async =>
+      parseOrder(await _post('/vendor/orders/$id/accept',
+          {'readyBy': ?readyBy?.toUtc().toIso8601String()}));
+
+  @override
+  Future<void> reportVendorIssue(String orderId,
+          {required String type,
+          required String description,
+          required List<PhotoRef> photos}) =>
+      _post('/vendor/orders/$orderId/tickets', {
+        'type': type,
+        'description': description,
+        'photos': photos.map((p) => p.url).toList(),
+      });
 
   @override
   Future<void> declineOrder(String id, {String? reason}) =>

@@ -87,8 +87,28 @@ abstract class SwoopdryApi {
   Future<VendorProfile> submitVendorApplication(VendorProfile profile);
   Future<VendorSettings> updateVendorSettings(VendorSettings settings);
 
+  /// Punch in / punch out (online / offline). Orders are assigned only to a
+  /// punched-in vendor; the backend punches out at closing time.
+  Future<VendorSettings> setPunchedIn(bool on);
+
+  /// Capacity for today only (pieces). Never shown to customers.
+  Future<VendorSettings> setTodayCapacity(int pieces);
+  Future<VendorStats> getVendorStats();
+
+  /// The vendor's own rates. Separate from the Swoopdry price list and
+  /// never shown to customers; used for payouts.
+  Future<List<VendorRate>> getVendorRates();
+  Future<List<VendorRate>> saveVendorRates(List<VendorRate> rates);
+
+  /// Active orders (not delivered or cancelled).
   Future<List<Order>> getVendorOrders();
-  Future<Order> acceptOrder(String id);
+
+  /// Delivered and cancelled orders, newest first.
+  Future<List<Order>> getVendorOrderHistory();
+
+  /// [readyBy] is the vendor's promise when auto-accept is off (Standard
+  /// only; Express always has the 4 hour promise).
+  Future<Order> acceptOrder(String id, {DateTime? readyBy});
   Future<void> declineOrder(String id, {String? reason});
 
   /// Laundry's count per item id + opened-box photo. A count that differs
@@ -99,6 +119,12 @@ abstract class SwoopdryApi {
       String? mismatchNote});
   Future<Order> setOrderStage(String id, OrderStatus stage);
   Future<Order> flagItem(String id, ItemFlag flag);
+
+  /// Vendor's report on an order, type from [vendorIssueTypes].
+  Future<void> reportVendorIssue(String orderId,
+      {required String type,
+      required String description,
+      required List<PhotoRef> photos});
 
   /// Packed count must equal the received count. Backend books the return ride.
   Future<Order> packOrder(String id,

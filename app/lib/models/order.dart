@@ -214,6 +214,8 @@ class Order {
     this.customerName,
     this.vendorPayout,
     this.hasIssue = false,
+    this.readyBy,
+    this.vendorIssue,
   });
 
   final String id;
@@ -247,6 +249,15 @@ class Order {
   String? invoiceNo;
   int? rating;
   bool hasIssue;
+
+  /// Set by the vendor on manual accept (Standard orders).
+  DateTime? readyBy;
+
+  /// Type of the vendor's last report on this order (vendor view).
+  String? vendorIssue;
+
+  /// Shown to customer and vendor on every order; same as [id].
+  String get trackingId => id;
 
   /// Only for the laundry view.
   final String? customerName;
