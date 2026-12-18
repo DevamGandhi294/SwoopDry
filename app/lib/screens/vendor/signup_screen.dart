@@ -83,7 +83,7 @@ class _VendorSignupScreenState extends State<VendorSignupScreen> {
 
   Future<void> _submit() async {
     final e = _e;
-    final v = await _s.api.submitVendorApplication(VendorProfile(
+    final v = await _s.api.saveVendorDetails(VendorProfile(
       shopName: _shop.text.trim(),
       ownerName: _owner.text.trim(),
       address: _address.text.trim(),
@@ -91,7 +91,7 @@ class _VendorSignupScreenState extends State<VendorSignupScreen> {
       lng: _lng,
       // None picked = offers everything; can be changed in Settings later.
       services: _services.isEmpty ? vendorServices.toSet() : _services,
-      status: VendorStatus.pending,
+      status: e?.status ?? VendorStatus.pending,
       settings: _settings,
       docs: e?.docs,
       accountHolder: e?.accountHolder,
@@ -122,6 +122,14 @@ class _VendorSignupScreenState extends State<VendorSignupScreen> {
             'visits the shop before you go live.',
             style: TextStyle(color: SdColors.muted, height: 1.4),
           ),
+        if (widget.existing != null && _s.user != null) ...[
+          const FieldLabel('Mobile number'),
+          TextField(
+            enabled: false,
+            controller: TextEditingController(text: '+91 ${_s.user!.phone}'),
+            decoration: const InputDecoration(helperText: "Your login number can't be changed."),
+          ),
+        ],
         const FieldLabel('Shop name'),
         TextField(
             controller: _shop,
@@ -171,11 +179,13 @@ class _VendorSignupScreenState extends State<VendorSignupScreen> {
             maxLines: 2,
             textCapitalization: TextCapitalization.sentences,
             decoration: const InputDecoration(hintText: 'Shop no., building, street, area, pincode')),
-        const SectionTitle('Opening hours'),
-        const Text('Set your usual hours. You punch in and out each day; we remind you at opening time.',
-            style: TextStyle(color: SdColors.muted, fontSize: 12.5)),
-        const SizedBox(height: 8),
-        HoursEditor(hours: _settings.hours, onChanged: () => setState(() {})),
+        if (_e?.status != VendorStatus.approved) ...[
+          const SectionTitle('Opening hours'),
+          const Text('Set your usual hours. You punch in and out each day; we remind you at opening time.',
+              style: TextStyle(color: SdColors.muted, fontSize: 12.5)),
+          const SizedBox(height: 8),
+          HoursEditor(hours: _settings.hours, onChanged: () => setState(() {})),
+        ],
         const FieldLabel('Services you offer (optional)'),
         PillChoice<String>(
           options: vendorServices,

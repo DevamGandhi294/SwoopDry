@@ -8,7 +8,8 @@ import '../../theme/colors.dart';
 import '../../widgets/common.dart';
 import '../../widgets/format.dart';
 import '../../widgets/login_prompt.dart';
-import 'address_screen.dart';
+import '../../widgets/delete_account.dart';
+import 'saved_addresses_screen.dart';
 import 'details_screen.dart';
 
 /// 18 · Account.
@@ -93,7 +94,7 @@ class AccountTab extends StatelessWidget {
           title: 'Saved addresses',
           subtitle: s.addresses.map((a) => a.labelText).toSet().join(', '),
           onTap: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => const AddressScreen())),
+              .push(MaterialPageRoute(builder: (_) => const SavedAddressesScreen())),
         ),
         ListRow(
           icon: Icons.account_balance_wallet_outlined,
@@ -123,6 +124,12 @@ class AccountTab extends StatelessWidget {
         style: OutlinedButton.styleFrom(
             foregroundColor: SdColors.danger, side: const BorderSide(color: SdColors.danger)),
         child: const Text('Log out'),
+      ),
+      const SizedBox(height: 4),
+      TextButton(
+        onPressed: () => confirmDeleteAccount(context),
+        style: TextButton.styleFrom(foregroundColor: SdColors.danger),
+        child: const Text('Delete account'),
       ),
     ]);
   }

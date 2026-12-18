@@ -70,7 +70,7 @@ class _VendorDocsScreenState extends State<VendorDocsScreen> {
       ..licence = await up(_docs.licence, 'vendor_licence')
       ..gst = await up(_docs.gst, 'vendor_gst');
     String? blank(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
-    final saved = await api.submitVendorApplication(VendorProfile(
+    final saved = await api.saveVendorDetails(VendorProfile(
       shopName: v.shopName,
       ownerName: v.ownerName,
       address: v.address,

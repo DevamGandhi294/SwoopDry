@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -8,6 +7,7 @@ import '../../state/session.dart';
 import '../../theme/colors.dart';
 import '../../widgets/common.dart';
 import '../../widgets/format.dart';
+import '../../widgets/delete_account.dart';
 import 'docs_screen.dart';
 import 'rates_screen.dart';
 import 'settings_screen.dart';
@@ -17,37 +17,7 @@ import 'signup_screen.dart';
 class ProfileTab extends StatelessWidget {
   const ProfileTab({super.key});
 
-  Future<void> _addStaff(BuildContext context, Session s) async {
-    final ctrl = TextEditingController();
-    final phone = await showDialog<String>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Add staff number'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Staff sign in with a WhatsApp code and see only Orders.'),
-          const SizedBox(height: 12),
-          TextField(
-            controller: ctrl,
-            keyboardType: TextInputType.phone,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
-            decoration: const InputDecoration(prefixText: '+91 ', hintText: '98765 00000'),
-          ),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(c, ctrl.text), child: const Text('Add')),
-        ],
-      ),
-    );
-    if (phone == null || !RegExp(r'^[6-9]\d{9}$').hasMatch(phone)) return;
-    try {
-      final list = await s.api.addStaffPhone(phone);
-      s.vendor!.staffPhones = list;
-      s.setVendor(s.vendor!);
-    } catch (e) {
-      if (context.mounted) showError(context, e);
-    }
-  }
+  // Staff logins: not needed for now (Devv, 2026-12-19). API addStaffPhone stays.
 
   static Future<void> _push(BuildContext context, Widget page) =>
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
@@ -129,24 +99,13 @@ class ProfileTab extends StatelessWidget {
           icon: Icons.storefront_outlined,
           title: 'Shop details',
           subtitle: v.address,
-          onTap: () => v.status == VendorStatus.approved
-              ? toast(context, 'To change shop details, WhatsApp your manager at ${AppConfig.supportWhatsApp}')
-              : _push(context, VendorSignupScreen(existing: v)),
+          onTap: () => _push(context, VendorSignupScreen(existing: v)),
         ),
         ListRow(
           icon: Icons.description_outlined,
           title: 'Documents & bank',
           subtitle: 'Payout: ${v.payoutText}',
-          onTap: () => v.status == VendorStatus.approved
-              ? toast(context, 'To change documents or bank, WhatsApp your manager at ${AppConfig.supportWhatsApp}')
-              : _push(context, VendorDocsScreen(vendor: v)),
-        ),
-        ListRow(
-          icon: Icons.group_outlined,
-          title: 'Staff logins',
-          subtitle: '${v.staffPhones.length} staff numbers can receive orders',
-          trailing: const Icon(Icons.add, color: SdColors.teal),
-          onTap: () => _addStaff(context, s),
+          onTap: () => _push(context, VendorDocsScreen(vendor: v)),
         ),
         ListRow(
           icon: Icons.support_agent,
@@ -161,6 +120,12 @@ class ProfileTab extends StatelessWidget {
         style: OutlinedButton.styleFrom(
             foregroundColor: SdColors.danger, side: const BorderSide(color: SdColors.danger)),
         child: const Text('Log out'),
+      ),
+      const SizedBox(height: 4),
+      TextButton(
+        onPressed: () => confirmDeleteAccount(context),
+        style: TextButton.styleFrom(foregroundColor: SdColors.danger),
+        child: const Text('Delete account'),
       ),
     ]);
   }

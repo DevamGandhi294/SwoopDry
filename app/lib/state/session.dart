@@ -150,6 +150,29 @@ class Session extends ChangeNotifier {
     return saved;
   }
 
+  Future<Address> updateAddress(Address a) async {
+    final saved = await api.updateAddress(a);
+    addresses = await api.getAddresses();
+    if (selectedAddress?.id == saved.id) selectedAddress = saved;
+    notifyListeners();
+    return saved;
+  }
+
+  Future<void> deleteAddress(String id) async {
+    await api.deleteAddress(id);
+    addresses = await api.getAddresses();
+    if (selectedAddress?.id == id) {
+      selectedAddress = addresses.isEmpty ? null : addresses.first;
+    }
+    notifyListeners();
+  }
+
+  /// Deletes the account on the server, then clears this phone.
+  Future<void> deleteAccount() async {
+    await api.deleteAccount();
+    await logout();
+  }
+
   void selectAddress(Address a) {
     selectedAddress = a;
     notifyListeners();

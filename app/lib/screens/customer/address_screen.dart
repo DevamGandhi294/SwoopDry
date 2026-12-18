@@ -17,8 +17,11 @@ import '../../widgets/map_placeholder.dart';
 /// save an address we can't serve. Map: placeholder until a Google Maps key
 /// is set up; search goes through the backend (Google Places there).
 class AddressScreen extends StatefulWidget {
-  const AddressScreen({super.key, this.firstTime = false});
+  const AddressScreen({super.key, this.firstTime = false, this.existing});
   final bool firstTime;
+
+  /// Edit this saved address instead of adding a new one.
+  final Address? existing;
 
   @override
   State<AddressScreen> createState() => _AddressScreenState();
@@ -46,6 +49,15 @@ class _AddressScreenState extends State<AddressScreen> {
     super.initState();
     for (final c in [_building, _area, _city, _pincode]) {
       c.addListener(() => setState(() {}));
+    }
+    final e = widget.existing;
+    if (e != null) {
+      _label = e.label;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        await _choose(Place(name: e.area, city: e.city, pincode: e.pincode, lat: e.lat, lng: e.lng));
+        _building.text = e.building;
+        _landmark.text = e.landmark ?? '';
+      });
     }
     _search.addListener(_onSearch);
   }
@@ -131,8 +143,9 @@ class _AddressScreenState extends State<AddressScreen> {
 
   Future<void> _save() async {
     final p = _place!;
-    await _s.addAddress(Address(
-      id: '',
+    final e = widget.existing;
+    final a = Address(
+      id: e?.id ?? '',
       label: _label,
       building: _building.text.trim(),
       area: _area.text.trim(),
@@ -141,7 +154,8 @@ class _AddressScreenState extends State<AddressScreen> {
       landmark: _landmark.text.trim().isEmpty ? null : _landmark.text.trim(),
       lat: p.lat,
       lng: p.lng,
-    ));
+    );
+    e == null ? await _s.addAddress(a) : await _s.updateAddress(a);
     if (!widget.firstTime && mounted) Navigator.pop(context);
   }
 
@@ -230,7 +244,7 @@ class _AddressScreenState extends State<AddressScreen> {
                 ])
               : BottomActions(children: [
                   BusyButton(
-                    label: 'Save address',
+                    label: widget.existing == null ? 'Save address' : 'Save changes',
                     onPressed: _formOk ? _save : null,
                   ),
                 ]),

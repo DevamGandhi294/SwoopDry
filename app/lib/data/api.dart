@@ -30,6 +30,10 @@ abstract class SwoopdryApi {
   Future<AppUser> setRole(UserRole role);
   Future<void> logout();
 
+  /// Deletes the account (Play Store rule). Refused while orders are active.
+  /// Orders and invoices are kept, without the person's details.
+  Future<void> deleteAccount();
+
   // ------------------------------------------------------------- customer
   Future<AppUser> updateProfile({
     required String name,
@@ -50,6 +54,8 @@ abstract class SwoopdryApi {
 
   Future<List<Address>> getAddresses();
   Future<Address> saveAddress(Address address);
+  Future<Address> updateAddress(Address address);
+  Future<void> deleteAddress(String id);
 
   /// Per-piece price list (laundry rate + Swoopdry charges, set in admin).
   Future<List<ItemType>> getPriceList();
@@ -86,6 +92,10 @@ abstract class SwoopdryApi {
   Future<VendorProfile?> getVendorProfile();
   Future<VendorProfile> submitVendorApplication(VendorProfile profile);
   Future<VendorSettings> updateVendorSettings(VendorSettings settings);
+
+  /// Edits shop details, documents and bank. Not the phone number (it is
+  /// the account). Before approval this re-sends the application.
+  Future<VendorProfile> saveVendorDetails(VendorProfile profile);
 
   /// Punch in / punch out (online / offline). Orders are assigned only to a
   /// punched-in vendor; the backend punches out at closing time.

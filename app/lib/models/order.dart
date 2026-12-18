@@ -224,7 +224,7 @@ class Order {
   final List<OrderLine> lines;
   final Address address;
   final DateTime createdAt;
-  final DateTime promisedBy;
+  DateTime promisedBy;
   final int total;
   final Bill bill;
 

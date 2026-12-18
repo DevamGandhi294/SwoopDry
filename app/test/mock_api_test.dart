@@ -188,4 +188,36 @@ void main() {
     await expectLater(api.saveAddress(a('4000')), throwsA(isA<ApiException>()));
     expect((await api.saveAddress(a('400076'))).pincode, '400076');
   });
+
+  test('addresses can be edited and deleted', () async {
+    await api.verifyOtp('9820012345', api.demoOtp);
+    final home = (await api.getAddresses()).first;
+    final edited = await api.updateAddress(Address(
+        id: home.id, label: home.label, building: 'C-5, New Tower', area: home.area,
+        city: home.city, pincode: home.pincode, lat: home.lat, lng: home.lng));
+    expect(edited.building, 'C-5, New Tower');
+    expect((await api.getAddresses()).where((a) => a.id == home.id).single.building, 'C-5, New Tower');
+    await api.deleteAddress(home.id);
+    expect((await api.getAddresses()).any((a) => a.id == home.id), isFalse);
+  });
+
+  test('delete account is refused with active orders, works without', () async {
+    await api.verifyOtp('9820012345', api.demoOtp);
+    await expectLater(api.deleteAccount(), throwsA(isA<ApiException>()));
+    await api.verifyOtp('9811133333', api.demoOtp);
+    await api.deleteAccount();
+    expect(api.users.containsKey('9811133333'), isFalse);
+  });
+
+  test('approved vendor edits details and stays approved', () async {
+    await api.verifyOtp('9930055210', api.demoOtp);
+    final v = (await api.getVendorProfile())!;
+    final saved = await api.saveVendorDetails(VendorProfile(
+      shopName: 'Clean Wave Laundry & Dry Clean', ownerName: v.ownerName, address: v.address,
+      lat: v.lat, lng: v.lng, services: v.services, status: v.status, settings: v.settings,
+      upiId: 'cleanwave@okhdfc'));
+    expect(saved.status, VendorStatus.approved);
+    expect(saved.upiId, 'cleanwave@okhdfc');
+    expect((await api.getVendorOrders()), isNotEmpty); // orders follow the new name
+  });
 }

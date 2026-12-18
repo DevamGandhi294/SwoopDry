@@ -35,6 +35,7 @@ import 'package:swoopdry/screens/vendor/pending_screen.dart';
 import 'package:swoopdry/screens/vendor/process_screen.dart';
 import 'package:swoopdry/screens/vendor/profile_tab.dart';
 import 'package:swoopdry/screens/vendor/receive_screen.dart';
+import 'package:swoopdry/screens/customer/saved_addresses_screen.dart';
 import 'package:swoopdry/screens/vendor/rates_screen.dart';
 import 'package:swoopdry/screens/vendor/settings_screen.dart';
 import 'package:swoopdry/screens/vendor/vendor_home_tab.dart';
@@ -171,6 +172,8 @@ void main() {
     await _shot(t, '16-orders', s, const Scaffold(body: SafeArea(child: OrdersTab())));
     await _shot(t, '17-order-detail', s, const OrderDetailScreen(orderId: 'SD-24533'));
     await _shot(t, '18-account', s, const Scaffold(body: SafeArea(child: AccountTab())));
+    await _shot(t, '18b-saved-addresses', s, const SavedAddressesScreen());
+    await _shot(t, '18c-edit-address', s, AddressScreen(existing: s.addresses.first));
   });
 
   testWidgets('laundry', (t) async {
@@ -195,6 +198,7 @@ void main() {
     await _shot(t, 'V4b-rates', s, const RatesScreen());
     s.vendor!.settings.punchedIn = false;
     await _shot(t, 'V5f-home-offline', s, const Scaffold(body: SafeArea(child: VendorHomeTab())));
+    await _shot(t, 'V9b-shop-details', s, VendorSignupScreen(existing: s.vendor));
     await _shot(t, 'V9-profile', s, const Scaffold(body: SafeArea(child: ProfileTab())));
     s.vendor!.status = VendorStatus.pending;
     s.vendor!.submittedAt = DateTime(2026, 12, 17, 18, 20);

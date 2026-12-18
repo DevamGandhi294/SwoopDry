@@ -55,6 +55,7 @@ class RemoteSwoopdryApi implements SwoopdryApi {
   Future<dynamic> _post(String p, [Object? b]) => _send('POST', p, body: b ?? {});
   Future<dynamic> _patch(String p, Object b) => _send('PATCH', p, body: b);
   Future<dynamic> _put(String p, Object b) => _send('PUT', p, body: b);
+  Future<dynamic> _delete(String p) => _send('DELETE', p);
 
   // ------------------------------------------------------------------ auth
   @override
@@ -95,6 +96,12 @@ class RemoteSwoopdryApi implements SwoopdryApi {
   @override
   Future<AppUser> setRole(UserRole role) async =>
       AppUser.fromJson(await _post('/me/role', {'role': role.name}) as Map<String, dynamic>);
+
+  @override
+  Future<void> deleteAccount() async {
+    await _delete('/me');
+    token = null;
+  }
 
   @override
   Future<void> logout() async {
@@ -150,6 +157,13 @@ class RemoteSwoopdryApi implements SwoopdryApi {
   @override
   Future<Address> saveAddress(Address a) async => Address.fromJson(
       await _post('/me/addresses', a.toJson()) as Map<String, dynamic>);
+
+  @override
+  Future<Address> updateAddress(Address a) async => Address.fromJson(
+      await _patch('/me/addresses/${a.id}', a.toJson()) as Map<String, dynamic>);
+
+  @override
+  Future<void> deleteAddress(String id) => _delete('/me/addresses/$id');
 
   @override
   Future<List<ItemType>> getPriceList() async => ((await _get('/catalog/items')) as List)
@@ -245,6 +259,13 @@ class RemoteSwoopdryApi implements SwoopdryApi {
   Future<VendorSettings> updateVendorSettings(VendorSettings s) async =>
       parseVendorSettings(
           await _patch('/vendor/settings', s.toJson()) as Map<String, dynamic>);
+
+  @override
+  Future<VendorProfile> saveVendorDetails(VendorProfile p) async =>
+      p.status == VendorStatus.approved
+          ? parseVendor(await _patch('/vendor/me', vendorToJson(p)..remove('settings'))
+              as Map<String, dynamic>)
+          : await submitVendorApplication(p);
 
   @override
   Future<VendorSettings> setPunchedIn(bool on) async => parseVendorSettings(

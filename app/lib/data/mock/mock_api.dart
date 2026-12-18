@@ -139,6 +139,25 @@ class MockSwoopdryApi implements SwoopdryApi, DemoControls {
     token = null;
   }
 
+  @override
+  Future<void> deleteAccount() async {
+    await _lag();
+    final u = _me;
+    final active = orders.values.where((o) =>
+        o.status.isActive &&
+        (orderOwner[o.id] == u.phone || o.laundryName == vendors[u.phone]?.shopName));
+    if (active.isNotEmpty) {
+      throw ApiException(
+          'You have ${active.length} order(s) in progress. You can delete your account once they are done.',
+          code: 'active_orders');
+    }
+    users.remove(u.phone);
+    addresses.remove(u.phone);
+    vendors.remove(u.phone);
+    vendorRates.remove(u.phone);
+    token = null;
+  }
+
   // -------------------------------------------------------------- customer
   @override
   Future<AppUser> updateProfile({
@@ -243,6 +262,21 @@ class MockSwoopdryApi implements SwoopdryApi, DemoControls {
     list.removeWhere((x) => x.id == saved.id);
     list.insert(0, saved);
     return saved;
+  }
+
+  @override
+  Future<Address> updateAddress(Address a) async {
+    final list = addresses[_me.phone] ?? [];
+    if (!list.any((x) => x.id == a.id)) throw ApiException('Address not found');
+    return saveAddress(a);
+  }
+
+  @override
+  Future<void> deleteAddress(String id) async {
+    await _lag(0.4);
+    final list = addresses[_me.phone] ?? [];
+    if (!list.any((x) => x.id == id)) throw ApiException('Address not found');
+    list.removeWhere((x) => x.id == id);
   }
 
   @override
@@ -558,6 +592,38 @@ class MockSwoopdryApi implements SwoopdryApi, DemoControls {
     return getVendorRates();
   }
 
+  @override
+  Future<VendorProfile> saveVendorDetails(VendorProfile p) async {
+    final v = vendors[_me.phone];
+    if (v == null || v.status != VendorStatus.approved) {
+      return submitVendorApplication(p);
+    }
+    await _lag();
+    if (p.shopName.trim().isEmpty || p.ownerName.trim().isEmpty || p.address.trim().length < 9) {
+      throw ApiException('Shop name, owner and address are needed');
+    }
+    if (p.lat == null || p.lng == null) {
+      throw ApiException('Set the shop location first', code: 'location_needed');
+    }
+    final oldName = v.shopName;
+    for (final o in orders.values.where((o) => o.laundryName == oldName)) {
+      o.laundryName = p.shopName;
+    }
+    v
+      ..shopName = p.shopName
+      ..ownerName = p.ownerName
+      ..address = p.address
+      ..lat = p.lat
+      ..lng = p.lng
+      ..services = p.services.isEmpty ? vendorServices.toSet() : p.services
+      ..docs = p.docs
+      ..accountHolder = p.accountHolder
+      ..accountNumber = p.accountNumber
+      ..ifsc = p.ifsc
+      ..upiId = p.upiId;
+    return v;
+  }
+
   VendorProfile get _myVendor {
     final v = vendors[_me.phone];
     if (v == null || v.status != VendorStatus.approved) {
@@ -608,6 +674,8 @@ class MockSwoopdryApi implements SwoopdryApi, DemoControls {
       throw ApiException('Ready-by time must be later than now');
     }
     o.readyBy = o.speed == OrderSpeed.express ? null : readyBy;
+    // The vendor's ready-by becomes the promise the customer sees.
+    if (o.readyBy != null) o.promisedBy = o.readyBy!;
     o.status = OrderStatus.riderToPickup;
     o.rider ??= demoRider(o.speed == OrderSpeed.express ? 12 : 45);
     o.timestamps = {...o.timestamps, 'accepted': DateTime.now()};
