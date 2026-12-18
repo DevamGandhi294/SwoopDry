@@ -11,6 +11,14 @@ on:
       - "app/**"
       - ".github/workflows/android-apk.yml"
   workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "Backend URL for the live APK"
+        required: false
+        default: "https://api.swoopdry.in"
+
+env:
+  API_BASE_URL: ${{ inputs.api_base_url || 'https://api.swoopdry.in' }}
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -49,20 +57,45 @@ jobs:
       - name: Get packages
         run: flutter pub get
 
-      - name: Build APK
-        run: flutter build apk --release --build-number=${{ github.run_number }}
-
-      - name: Rename APK
+      - name: Check the live API answers
+        working-directory: .
         run: |
-          SHORT_SHA="${GITHUB_SHA::7}"
-          mv build/app/outputs/flutter-apk/app-release.apk \
-             build/app/outputs/flutter-apk/swoopdry-${{ github.run_number }}-${SHORT_SHA}.apk
-          ls -lh build/app/outputs/flutter-apk/
+          code=$(curl -s -m 15 -o /tmp/health.txt -w "%{http_code}" "$API_BASE_URL/health" || true)
+          echo "GET $API_BASE_URL/health -> HTTP $code"
+          cat /tmp/health.txt 2>/dev/null || true; echo
+          if [ "$code" != "200" ]; then
+            echo "::warning::$API_BASE_URL/health did not answer 200 (got '$code'). The live APK is still built, but it cannot log in until the server is up."
+          fi
 
-      - name: Upload APK
+      - name: Build live APK (real server)
+        run: |
+          flutter build apk --release --build-number=${{ github.run_number }} \
+            --dart-define=USE_MOCK=false \
+            --dart-define=API_BASE_URL="$API_BASE_URL"
+          mkdir -p ../dist
+          mv build/app/outputs/flutter-apk/app-release.apk \
+             ../dist/swoopdry-live-${{ github.run_number }}-${GITHUB_SHA::7}.apk
+
+      - name: Build demo APK (mock data, no server)
+        run: |
+          flutter build apk --release --build-number=${{ github.run_number }} \
+            --dart-define=USE_MOCK=true
+          mv build/app/outputs/flutter-apk/app-release.apk \
+             ../dist/swoopdry-demo-${{ github.run_number }}-${GITHUB_SHA::7}.apk
+          ls -lh ../dist
+
+      - name: Upload live APK
         uses: actions/upload-artifact@v4
         with:
-          name: swoopdry-apk-${{ github.run_number }}
-          path: app/build/app/outputs/flutter-apk/swoopdry-*.apk
+          name: swoopdry-live-apk-${{ github.run_number }}
+          path: dist/swoopdry-live-*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload demo APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: swoopdry-demo-apk-${{ github.run_number }}
+          path: dist/swoopdry-demo-*.apk
           if-no-files-found: error
           retention-days: 30
