@@ -73,12 +73,12 @@ vendorRoutes.post('/application', async (req, res) => {
   const b = req.body;
   const existing = await myVendor(req.user.id);
   if (existing?.status === 'approved') throw conflict('Your laundry is already live. Contact support to change details.');
-  const services = v.strList(b.services, 'services').filter((s) => SERVICES.includes(s));
-  if (services.length === 0) throw badRequest('Pick at least one service');
-  const docs = b.docs ?? {};
-  for (const k of ['shopPhoto', 'machinesPhoto', 'ownerId', 'licence']) {
-    if (typeof docs[k] !== 'string' || !docs[k]) throw badRequest('Shop photo, machines photo, owner ID and licence are needed', 'docs_needed');
-  }
+  // Short sign-up: name, owner, address and the shop's GPS pin are required.
+  // Services default to all; documents and payout details can come later.
+  let services = v.strList(b.services, 'services').filter((s) => SERVICES.includes(s));
+  if (services.length === 0) services = [...SERVICES];
+  const docs = b.docs && typeof b.docs === 'object' ? b.docs : {};
+  const doc = (k) => (typeof docs[k] === 'string' && docs[k] ? docs[k] : existing?.profile?.docs?.[k] ?? null);
   // The app gets the account number masked; keep the stored one if it comes back masked.
   let accountNumber = v.str(b.accountNumber, 'accountNumber', { required: false, max: 30 });
   if (accountNumber?.startsWith('XXXXXX')) accountNumber = existing?.profile?.accountNumber ?? null;
@@ -86,7 +86,6 @@ vendorRoutes.post('/application', async (req, res) => {
   const ifsc = v.str(b.ifsc, 'ifsc', { required: false, max: 11 })?.toUpperCase() ?? null;
   if (ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) throw badRequest('IFSC is not valid');
   const upiId = v.str(b.upiId, 'upiId', { required: false, max: 60 });
-  if (!accountNumber && !upiId) throw badRequest('Add a bank account or UPI ID for payouts');
 
   const profile = {
     ...(existing?.profile ?? {}),
@@ -95,11 +94,11 @@ vendorRoutes.post('/application', async (req, res) => {
     address: v.str(b.address, 'address', { max: 300 }),
     services,
     docs: {
-      shopPhoto: docs.shopPhoto,
-      machinesPhoto: docs.machinesPhoto,
-      ownerId: docs.ownerId,
-      licence: docs.licence,
-      gst: typeof docs.gst === 'string' ? docs.gst : null,
+      shopPhoto: doc('shopPhoto'),
+      machinesPhoto: doc('machinesPhoto'),
+      ownerId: doc('ownerId'),
+      licence: doc('licence'),
+      gst: doc('gst'),
     },
     accountHolder: v.str(b.accountHolder, 'accountHolder', { required: false, max: 120 }),
     accountNumber,
@@ -108,8 +107,9 @@ vendorRoutes.post('/application', async (req, res) => {
     rateCard: existing?.profile?.rateCard ?? DEFAULT_RATE_CARD,
     staffPhones: existing?.profile?.staffPhones ?? [],
   };
-  const lat = v.num(b.lat, 'lat', { required: false, min: -90, max: 90 });
-  const lng = v.num(b.lng, 'lng', { required: false, min: -180, max: 180 });
+  if (b.lat == null || b.lng == null) throw badRequest("Set the shop's location on the map", 'location_needed');
+  const lat = v.num(b.lat, 'lat', { min: -90, max: 90 });
+  const lng = v.num(b.lng, 'lng', { min: -180, max: 180 });
   const settings = parseSettings(b.settings, existing?.settings ?? DEFAULT_SETTINGS);
 
   const ven = await tx(async (c) => {

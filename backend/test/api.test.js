@@ -377,6 +377,19 @@ test('decline sends the order back to admin', async () => {
   assert.equal(adv.status, 'riderToPickup');
 });
 
+test('short laundry sign-up: location required, docs and bank optional', async () => {
+  const r = await login('9930000002');
+  await call('POST', '/v1/me/role', { token: r.token, body: { role: 'laundry' } });
+  const base = { shopName: 'Fresh Fold', ownerName: 'Asha', address: 'Shop 2, Marol, Andheri E' };
+  const noLoc = await call('POST', '/v1/vendor/application', { token: r.token, body: base, expect: 400 });
+  assert.equal(noLoc.error.code, 'location_needed');
+  const v = await call('POST', '/v1/vendor/application', { token: r.token, body: { ...base, lat: 19.1197, lng: 72.879, services: [] } });
+  assert.equal(v.status, 'pending');
+  assert.equal(v.services.length, 5);
+  assert.equal(v.accountNumber, null);
+  await call('POST', '/v1/vendor/application', { token: r.token, body: { ...base, lat: 19.1, lng: 72.8, ifsc: 'bad' }, expect: 400 });
+});
+
 test('logout ends the session', async () => {
   await call('POST', '/v1/auth/logout', { token: ctx.cust, body: {} });
   await call('GET', '/v1/me', { token: ctx.cust, expect: 401 });
