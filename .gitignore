@@ -1,0 +1,31 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+*.swp
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.jks
+*.keystore
+key.properties
+
+# Node (website, backend)
+node_modules/
+npm-debug.log*
+yarn-error.log*
+dist/
+.next/
+coverage/
+
+# Flutter (app, admin)
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+build/
+local.properties
