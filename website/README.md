@@ -40,15 +40,11 @@ npx serve .          # clean URLs like /privacy work
 2. On the VPS as root:
 
    ```bash
-   bash /opt/swoopdry/website/deploy/deploy-website.sh
-   ```
-
-   If the repo isn't cloned on the server yet:
-
-   ```bash
    curl -fsSL https://raw.githubusercontent.com/DevamGandhi294/SwoopDry/main/website/deploy/deploy-website.sh | bash
    ```
 
-The script pulls `main` into `/opt/swoopdry` (the same clone the API uses), copies `website/public/` to `/var/www/swoopdry.in`, installs the nginx site from `deploy/nginx/swoopdry.in.conf` on the first run, and gets a Let's Encrypt certificate once DNS points at the server. Run the same command again for every update.
+   After the first run you can also use `bash /opt/swoopdry-website/website/deploy/deploy-website.sh`.
+
+The script pulls `main` into its own clone at `/opt/swoopdry-website` (separate from the API's `/opt/swoopdry`, so it never switches the API's branch), copies `website/public/` to `/var/www/swoopdry.in`, installs the nginx site from `deploy/nginx/swoopdry.in.conf` on the first run, and gets a Let's Encrypt certificate once DNS points at the server. Run the same command again for every update.
 
 If `www` DNS was added after the first certificate: `certbot --nginx -d swoopdry.in -d www.swoopdry.in --expand`.

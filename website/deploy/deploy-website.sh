@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
 # Publish the company website (website/public) to nginx on the VPS. Run as root.
-# Same server and same /opt/swoopdry clone as the API. Safe to run again: it is
-# both the first-time setup and the update command.
+# Same server as the API, but its own clone (/opt/swoopdry-website), so it never
+# switches the branch of the API's /opt/swoopdry checkout. Safe to run again: it
+# is both the first-time setup and the update command.
 #
-#   bash /opt/swoopdry/website/deploy/deploy-website.sh
-# or, before the repo is cloned on the server:
 #   curl -fsSL https://raw.githubusercontent.com/DevamGandhi294/SwoopDry/main/website/deploy/deploy-website.sh | bash
+# or, after the first run:
+#   bash /opt/swoopdry-website/website/deploy/deploy-website.sh
 #
 # Options (env vars): DOMAIN (swoopdry.in), WEB_ROOT (/var/www/swoopdry.in),
-# REPO_URL, APP_DIR (/opt/swoopdry), BRANCH (main), LE_EMAIL.
+# REPO_URL, APP_DIR (/opt/swoopdry-website), BRANCH (main), LE_EMAIL.
 set -euo pipefail
 
 DOMAIN="${DOMAIN:-swoopdry.in}"
 WEB_ROOT="${WEB_ROOT:-/var/www/$DOMAIN}"
 REPO_URL="${REPO_URL:-https://github.com/DevamGandhi294/SwoopDry.git}"
-APP_DIR="${APP_DIR:-/opt/swoopdry}"
+APP_DIR="${APP_DIR:-/opt/swoopdry-website}"
 BRANCH="${BRANCH:-main}"
 LE_EMAIL="${LE_EMAIL:-}"
 
