@@ -1,4 +1,4 @@
-package `in`.swoopdry.app
+package com.swoopdry.app
 
 import io.flutter.embedding.android.FlutterActivity
 
