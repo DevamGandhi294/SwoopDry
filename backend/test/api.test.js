@@ -381,3 +381,12 @@ test('logout ends the session', async () => {
   await call('POST', '/v1/auth/logout', { token: ctx.cust, body: {} });
   await call('GET', '/v1/me', { token: ctx.cust, expect: 401 });
 });
+
+test('guest availability needs no sign-in', async () => {
+  const st = await call('GET', '/v1/availability');
+  assert.equal(typeof st.expressAvailable, 'boolean');
+  assert.ok(Array.isArray(st.slots));
+  assert.ok(st.expressOpenTill);
+  // With an address it still needs a token.
+  await call('GET', '/v1/availability?addressId=a_x', { expect: 401 });
+});

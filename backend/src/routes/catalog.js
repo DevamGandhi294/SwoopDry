@@ -78,10 +78,18 @@ catalogRoutes.post('/waitlist', requireUser, async (req, res) => {
 export async function serviceStatus(address) {
   const service = await getSetting('service');
   const now = new Date();
-  const vendors = await candidateVendors(address.lat, address.lng, { express: true });
+  // No address (guest home screen): Express is open if any laundry can take it.
+  const vendors = address
+    ? (await candidateVendors(address.lat, address.lng, { express: true })).slice(0, 1)
+    : await candidateVendors(0, 0, { express: true });
   let expressAvailable = false;
-  if (expressOpenNow(now, service) && vendors.length) {
-    expressAvailable = (await expressCapacityLeft(vendors[0])) > 0;
+  if (expressOpenNow(now, service)) {
+    for (const ven of vendors) {
+      if ((await expressCapacityLeft(ven)) > 0) {
+        expressAvailable = true;
+        break;
+      }
+    }
   }
   return {
     expressAvailable,
@@ -94,7 +102,11 @@ export async function serviceStatus(address) {
 }
 
 // GET /v1/availability?addressId= -> ServiceStatus
-catalogRoutes.get('/availability', requireUser, async (req, res) => {
+// Without addressId (guests, no token needed): general status for the service area.
+catalogRoutes.get('/availability', async (req, res, next) => {
+  if (!req.query.addressId) return res.json(await serviceStatus(null));
+  return requireUser(req, res, next);
+}, async (req, res) => {
   const a = await one('SELECT data FROM addresses WHERE id = $1 AND user_id = $2', [
     String(req.query.addressId ?? ''),
     req.user.id,

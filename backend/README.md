@@ -50,6 +50,8 @@ Point the app at it: `flutter run --dart-define=USE_MOCK=false --dart-define=API
 
 Cancel is free until pickup; the refund goes to the customer's Swoopdry wallet for now.
 
+Guests (not signed in) can read `/v1/catalog/items`, `/v1/catalog/services`, `/v1/zones/check` and `GET /v1/availability` without `addressId` (general Express status and slots). Everything else needs a sign-in.
+
 ## Admin API (until the admin panel exists)
 
 All need `Authorization: Bearer $ADMIN_TOKEN` (in `/opt/swoopdry/backend/.env` on the VPS).
