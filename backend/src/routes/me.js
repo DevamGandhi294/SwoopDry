@@ -1,0 +1,100 @@
+import { Router } from 'express';
+import { many, one, query } from '../db.js';
+import { requireRole } from '../lib/auth.js';
+import { badRequest, conflict, notFound } from '../lib/errors.js';
+import { newId } from '../lib/ids.js';
+import { userJson } from '../lib/serialize.js';
+import * as v from '../lib/validate.js';
+import { ordersPlaced } from '../services/orders.js';
+
+export const meRoutes = Router();
+
+const meJson = async (u) => userJson(u, await ordersPlaced(u.id));
+
+// GET /v1/me
+meRoutes.get('/', async (req, res) => {
+  res.json(await meJson(req.user));
+});
+
+// PATCH /v1/me { name, email?, referralCode?, whatsappUpdates?, pushUpdates? }
+meRoutes.patch('/', async (req, res) => {
+  const b = req.body;
+  const name = v.str(b.name, 'name', { max: 80 });
+  const email = v.str(b.email, 'email', { required: false, max: 120 });
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw badRequest('Enter a valid email');
+  let referral = v.str(b.referralCode, 'referralCode', { required: false, max: 30 });
+  if (referral) {
+    referral = referral.toUpperCase();
+    const owner = await one('SELECT id FROM users WHERE my_referral_code = $1', [referral]);
+    if (!owner) throw badRequest('Referral code not found', 'bad_referral');
+    if (owner.id === req.user.id) throw badRequest('You cannot use your own code', 'bad_referral');
+    if (req.user.referral_code && req.user.referral_code !== referral) referral = req.user.referral_code;
+  } else {
+    referral = req.user.referral_code;
+  }
+  const u = await one(
+    `UPDATE users SET name = $2, email = $3, referral_code = $4,
+       whatsapp_updates = COALESCE($5, whatsapp_updates),
+       push_updates = COALESCE($6, push_updates), updated_at = now()
+     WHERE id = $1 RETURNING *`,
+    [
+      req.user.id,
+      name,
+      email,
+      referral,
+      typeof b.whatsappUpdates === 'boolean' ? b.whatsappUpdates : null,
+      typeof b.pushUpdates === 'boolean' ? b.pushUpdates : null,
+    ],
+  );
+  res.json(await meJson(u));
+});
+
+// POST /v1/me/role { role: customer|laundry } — once per number in phase 1.
+meRoutes.post('/role', async (req, res) => {
+  const role = v.oneOf(req.body.role, 'role', ['customer', 'laundry']);
+  if (req.user.role && req.user.role !== role) {
+    throw conflict('This number is already registered. Contact support to change.', 'role_taken');
+  }
+  const u = await one('UPDATE users SET role = $2, updated_at = now() WHERE id = $1 RETURNING *', [
+    req.user.id,
+    role,
+  ]);
+  res.json(await meJson(u));
+});
+
+// GET /v1/me/addresses
+meRoutes.get('/addresses', requireRole('customer'), async (req, res) => {
+  const rows = await many('SELECT id, data FROM addresses WHERE user_id = $1 ORDER BY updated_at DESC', [
+    req.user.id,
+  ]);
+  res.json(rows.map((r) => ({ ...r.data, id: r.id })));
+});
+
+// POST /v1/me/addresses  Address (id '' = new). Returns the saved address.
+meRoutes.post('/addresses', requireRole('customer'), async (req, res) => {
+  const b = req.body;
+  const data = {
+    label: ['home', 'work', 'other'].includes(b.label) ? b.label : 'home',
+    building: v.str(b.building, 'building', { max: 200 }),
+    area: v.str(b.area, 'area', { max: 200 }),
+    city: v.str(b.city, 'city', { required: false, max: 60 }) ?? 'Mumbai',
+    pincode: v.str(b.pincode, 'pincode', { required: false, max: 10 }) ?? '',
+    landmark: v.str(b.landmark, 'landmark', { required: false, max: 200 }),
+    lat: v.num(b.lat, 'lat', { min: -90, max: 90 }),
+    lng: v.num(b.lng, 'lng', { min: -180, max: 180 }),
+  };
+  let id = typeof b.id === 'string' && b.id ? b.id : null;
+  if (id) {
+    const own = await one('SELECT id FROM addresses WHERE id = $1 AND user_id = $2', [id, req.user.id]);
+    if (!own) throw notFound('Address not found');
+    await query('UPDATE addresses SET data = $2, updated_at = now() WHERE id = $1', [id, JSON.stringify(data)]);
+  } else {
+    id = newId('a');
+    await query('INSERT INTO addresses (id, user_id, data) VALUES ($1, $2, $3)', [
+      id,
+      req.user.id,
+      JSON.stringify(data),
+    ]);
+  }
+  res.json({ id, ...data });
+});

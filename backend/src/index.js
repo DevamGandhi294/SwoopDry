@@ -1,0 +1,26 @@
+import { config, isProd } from './config.js';
+import { migrate, pool } from './db.js';
+import { createApp } from './app.js';
+import { providers } from './providers/index.js';
+import { ensureDefaults } from './settings.js';
+
+await migrate();
+await ensureDefaults();
+
+if (isProd && providers.otp.name === 'dev') {
+  console.warn('[warn] OTP_PROVIDER=dev: every number signs in with the fixed test code. Testing only.');
+}
+if (!config.adminToken) console.warn('[warn] ADMIN_TOKEN is empty, so /v1/admin is locked.');
+
+const server = createApp().listen(config.port, () => {
+  console.log(
+    `Swoopdry API on :${config.port} (${config.env}) otp=${providers.otp.name} payments=${providers.payments.name} delivery=${providers.delivery.name}`,
+  );
+});
+
+for (const sig of ['SIGINT', 'SIGTERM']) {
+  process.on(sig, () => {
+    server.close(() => pool.end().then(() => process.exit(0)));
+    setTimeout(() => process.exit(1), 10_000).unref();
+  });
+}

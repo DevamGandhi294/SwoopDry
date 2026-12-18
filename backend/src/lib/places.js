@@ -1,0 +1,36 @@
+// Built-in list of Mumbai localities, used for place search and reverse
+// geocoding until a Google Maps (Places) key is added. Coordinates are
+// approximate locality centres.
+
+export const PLACES = [
+  ['Hiranandani Gardens, Powai', 'Mumbai', '400076', 19.1176, 72.906],
+  ['IIT Bombay, Powai', 'Mumbai', '400076', 19.1334, 72.9133],
+  ['Chandivali, Andheri E', 'Mumbai', '400072', 19.109, 72.897],
+  ['Saki Naka, Andheri E', 'Mumbai', '400072', 19.1033, 72.8885],
+  ['Marol, Andheri E', 'Mumbai', '400059', 19.1197, 72.879],
+  ['MIDC, Andheri E', 'Mumbai', '400093', 19.1214, 72.8693],
+  ['JB Nagar, Andheri E', 'Mumbai', '400059', 19.1107, 72.8643],
+  ['Andheri West', 'Mumbai', '400058', 19.1364, 72.8296],
+  ['Jogeshwari East', 'Mumbai', '400060', 19.1365, 72.8604],
+  ['Vile Parle East', 'Mumbai', '400057', 19.0997, 72.8505],
+  ['Santacruz East', 'Mumbai', '400055', 19.0815, 72.8524],
+  ['Kurla West', 'Mumbai', '400070', 19.0726, 72.8793],
+  ['Bandra Kurla Complex', 'Mumbai', '400051', 19.0674, 72.8681],
+  ['Pali Hill, Bandra W', 'Mumbai', '400050', 19.068, 72.827],
+  ['Bandra West', 'Mumbai', '400050', 19.0596, 72.8295],
+  ['Khar West', 'Mumbai', '400052', 19.0712, 72.8361],
+  ['Ghatkopar East', 'Mumbai', '400077', 19.0785, 72.912],
+  ['Ghatkopar West', 'Mumbai', '400086', 19.0866, 72.9035],
+  ['Vidyavihar', 'Mumbai', '400086', 19.0794, 72.8975],
+  ['Vikhroli West', 'Mumbai', '400083', 19.111, 72.928],
+  ['Kanjurmarg', 'Mumbai', '400042', 19.1295, 72.9334],
+  ['Bhandup West', 'Mumbai', '400078', 19.1442, 72.9365],
+  ['Chembur', 'Mumbai', '400071', 19.0522, 72.9005],
+  ['Goregaon East', 'Mumbai', '400063', 19.1663, 72.8526],
+  ['Malad West', 'Mumbai', '400064', 19.1865, 72.8486],
+  ['Dadar West', 'Mumbai', '400028', 19.0178, 72.8426],
+  ['Lower Parel', 'Mumbai', '400013', 18.9953, 72.8302],
+  ['Colaba', 'Mumbai', '400005', 18.9067, 72.8147],
+  ['Majiwada, Thane West', 'Thane', '400601', 19.2183, 72.9781],
+  ['Vashi, Navi Mumbai', 'Navi Mumbai', '400703', 19.0771, 72.9986],
+].map(([name, city, pincode, lat, lng]) => ({ name, city, pincode, lat, lng }));
