@@ -26,7 +26,7 @@ Future<void> _shot(WidgetTester t, String name, Widget page, {Size size = const 
   t.view.physicalSize = size * dpr;
   t.view.devicePixelRatio = dpr;
   // ignore: invalid_use_of_visible_for_testing_member
-  SharedPreferences.setMockInitialValues({'sd_admin_token': 'demo'});
+  SharedPreferences.setMockInitialValues({'sd_admin_token': 'demo', 'sd_admin_user': 'devv'});
   final session = AdminSession(MockAdminApi());
   await t.runAsync(session.restore);
   await t.pumpWidget(SessionScope(

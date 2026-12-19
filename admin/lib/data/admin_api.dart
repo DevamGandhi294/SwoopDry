@@ -19,6 +19,12 @@ class ApiException implements Exception {
 abstract class AdminApi {
   String? token;
 
+  /// Username + password sign-in. Returns {token, username}.
+  Future<({String token, String username})> login(String username, String password);
+  Future<String> me();
+  Future<void> logout();
+  Future<void> changePassword(String current, String next);
+
   Future<AdminStats> stats();
   Future<List<AdminOrder>> orders({String? status, bool attention = false});
   Future<OrderDetail> order(String id);
@@ -57,6 +63,21 @@ class HttpAdminApi extends AdminApi {
 
   final String _base;
   final http.Client _http;
+
+  @override
+  Future<({String token, String username})> login(String username, String password) async {
+    final d = (await _post('/auth/login', {'username': username, 'password': password}) as Map).cast<String, dynamic>();
+    return (token: d['token'] as String, username: d['username'] as String);
+  }
+
+  @override
+  Future<String> me() async => (await _get('/auth/me') as Map)['username'] as String;
+
+  @override
+  Future<void> logout() => _post('/auth/logout');
+
+  @override
+  Future<void> changePassword(String current, String next) => _post('/auth/password', {'current': current, 'next': next});
 
   Uri _u(String path, [Map<String, String>? q]) {
     final u = Uri.parse('$_base/v1/admin$path');

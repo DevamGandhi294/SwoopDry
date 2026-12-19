@@ -217,6 +217,19 @@ class MockAdminApi extends AdminApi {
     };
   }
 
+  @override
+  Future<({String token, String username})> login(String username, String password) =>
+      _later((token: 'demo', username: username.trim().toLowerCase()));
+
+  @override
+  Future<String> me() => _later('devv');
+
+  @override
+  Future<void> logout() => _later(null);
+
+  @override
+  Future<void> changePassword(String current, String next) => _later(null);
+
   Json _o(String id) {
     final o = _orders[id];
     if (o == null) throw ApiException('Order not found', status: 404);

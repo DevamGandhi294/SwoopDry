@@ -16,14 +16,24 @@ font and logo as the Android app.
 
 The panel calls `/v1/admin/*` on **its own origin**. nginx on admin.swoopdry.in
 proxies `/v1/admin/` and `/uploads/` to the API container (127.0.0.1:3080), so
-no CORS setup is needed. Sign in with the API's admin token:
+no CORS setup is needed.
+
+## Logins
+
+Each person gets a username and password (stored hashed in the `admin_users`
+table; sign-ins last 30 days). Create a login, or reset a forgotten password,
+on the VPS:
 
 ```bash
-grep ADMIN_TOKEN /opt/swoopdry/backend/.env
+cd /opt/swoopdry/backend
+docker compose exec api node src/scripts/admin-user.js devv      # asks for the password
+docker compose exec api node src/scripts/admin-user.js --list
+docker compose exec api node src/scripts/admin-user.js --delete devv
 ```
 
-The token is kept in the browser only when "Keep me signed in" is ticked. To
-lock everyone out, change `ADMIN_TOKEN` in the backend `.env` and restart the API.
+Signed-in people can change their own password from the sidebar. The API's
+`ADMIN_TOKEN` (`grep ADMIN_TOKEN /opt/swoopdry/backend/.env`) still works as a
+backup via "Use admin token instead".
 
 ## Deploy (VPS)
 
