@@ -186,6 +186,10 @@ class Vendor {
 
 String _ymd(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+/// A price-list item. [rate] is the BASE laundry rate (paid to a laundry that
+/// hasn't set its own). The customer price is worked out on the server:
+/// laundry rate (highest/average/lowest of approved laundries) + margin,
+/// unless [fixedPrice] is set. See backend/src/lib/customerPrice.js.
 class CatalogItem {
   CatalogItem({
     required this.id,
@@ -195,6 +199,14 @@ class CatalogItem {
     this.unit = 'piece',
     this.sort = 0,
     this.active = true,
+    this.marginType,
+    this.marginValue,
+    this.fixedPrice,
+    this.customerPrice,
+    this.laundryRate,
+    this.minLaundryRate,
+    this.maxLaundryRate,
+    this.laundries = 0,
   });
 
   factory CatalogItem.fromJson(Json j) => CatalogItem(
@@ -205,6 +217,14 @@ class CatalogItem {
     unit: j['unit'] as String? ?? 'piece',
     sort: _int(j['sort']),
     active: j['active'] != false,
+    marginType: j['marginType'] as String?,
+    marginValue: (j['marginValue'] as num?)?.toDouble(),
+    fixedPrice: j['fixedPrice'] == null ? null : _int(j['fixedPrice']),
+    customerPrice: j['customerPrice'] == null ? null : _int(j['customerPrice']),
+    laundryRate: j['laundryRate'] == null ? null : _int(j['laundryRate']),
+    minLaundryRate: j['minLaundryRate'] == null ? null : _int(j['minLaundryRate']),
+    maxLaundryRate: j['maxLaundryRate'] == null ? null : _int(j['maxLaundryRate']),
+    laundries: _int(j['laundries'] ?? 0),
   );
 
   final String id;
@@ -215,9 +235,62 @@ class CatalogItem {
   int sort;
   bool active;
 
-  Json toJson() => {'name': name, 'group': group, 'rate': rate, 'unit': unit, 'sort': sort, 'active': active};
+  /// null = use the default margin. 'pct' or 'flat'.
+  String? marginType;
+  double? marginValue;
 
-  CatalogItem copy() => CatalogItem(id: id, name: name, group: group, rate: rate, unit: unit, sort: sort, active: active);
+  /// Admin override of the customer price. null = worked out.
+  int? fixedPrice;
+
+  // Read-only, from the server.
+  final int? customerPrice;
+  final int? laundryRate;
+  final int? minLaundryRate;
+  final int? maxLaundryRate;
+  final int laundries;
+
+  Json toJson() => {
+    'name': name,
+    'group': group,
+    'rate': rate,
+    'unit': unit,
+    'sort': sort,
+    'active': active,
+    'marginType': marginType,
+    'marginValue': marginType == null ? null : (marginValue ?? 0),
+    'fixedPrice': fixedPrice,
+  };
+
+  String get editKey => '$name|$group|$rate|$unit|$sort|$active|$marginType|${marginType == null ? null : marginValue}|$fixedPrice';
+
+  CatalogItem copy() => CatalogItem(
+    id: id,
+    name: name,
+    group: group,
+    rate: rate,
+    unit: unit,
+    sort: sort,
+    active: active,
+    marginType: marginType,
+    marginValue: marginValue,
+    fixedPrice: fixedPrice,
+    customerPrice: customerPrice,
+    laundryRate: laundryRate,
+    minLaundryRate: minLaundryRate,
+    maxLaundryRate: maxLaundryRate,
+    laundries: laundries,
+  );
+}
+
+/// Same rule as the backend, for the live preview while editing.
+int previewPrice(CatalogItem it, Json pricing) {
+  if (it.fixedPrice != null) return it.fixedPrice!;
+  final base = it.laundries > 0 && it.laundryRate != null ? it.laundryRate! : it.rate;
+  final type = it.marginType ?? (pricing['marginType'] as String? ?? 'pct');
+  final value = it.marginType != null ? (it.marginValue ?? 0) : ((pricing['marginValue'] as num?)?.toDouble() ?? 0);
+  final raw = base + (type == 'flat' ? value : base * value / 100);
+  final step = ((pricing['roundTo'] as num?) ?? 1).clamp(1, 1000);
+  return (((raw * 100).round() / 100) / step).ceil() * step.toInt();
 }
 
 class Ticket {

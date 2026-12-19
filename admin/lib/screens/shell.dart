@@ -139,6 +139,9 @@ class _AdminShellState extends State<AdminShell> {
       return Scaffold(
         key: _scaffold,
         body: Row(
+          // stretch: otherwise each page is only as tall as its content and
+          // sits in the middle of the screen.
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _sidebar(inDrawer: false),
             const VerticalDivider(width: 1),

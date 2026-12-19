@@ -64,7 +64,7 @@ void main() {
   testWidgets('04 order needs laundry',
       (t) => _shot(t, '04-order-no-laundry', const AdminShell(initial: AdminPage.orders, initialFocus: 'SD-1043'), size: const Size(1600, 1200)));
   testWidgets('05 laundries', (t) => _shot(t, '05-laundries', const AdminShell(initial: AdminPage.laundries), size: const Size(1440, 1100)));
-  testWidgets('06 prices', (t) => _shot(t, '06-prices', const AdminShell(initial: AdminPage.prices), size: const Size(1440, 1100)));
+  testWidgets('06 prices', (t) => _shot(t, '06-prices', const AdminShell(initial: AdminPage.prices), size: const Size(1440, 1400)));
   testWidgets('07 settings', (t) => _shot(t, '07-settings', const AdminShell(initial: AdminPage.settings), size: const Size(1440, 1150)));
   testWidgets('08 tickets', (t) => _shot(t, '08-tickets', const AdminShell(initial: AdminPage.tickets)));
   testWidgets('09 phone', (t) => _shot(t, '09-dashboard-phone', const AdminShell(), size: const Size(400, 860)));

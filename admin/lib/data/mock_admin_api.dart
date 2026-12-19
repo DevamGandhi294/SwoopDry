@@ -346,11 +346,33 @@ class MockAdminApi extends AdminApi {
       ('iron', 'Iron only', 'Other', 12, 'piece'),
       ('shoes', 'Shoe cleaning (pair)', 'Other', 250, 'pair'),
     ]) {
-      _catalog.add(CatalogItem(id: it.$1, name: it.$2, group: it.$3, rate: it.$4, unit: it.$5, sort: sort++));
+      _catalog.add(
+        CatalogItem(
+          id: it.$1,
+          name: it.$2,
+          group: it.$3,
+          rate: it.$4,
+          unit: it.$5,
+          sort: sort++,
+          marginType: it.$1 == 'shoes' ? 'flat' : null,
+          marginValue: it.$1 == 'shoes' ? 40 : null,
+          fixedPrice: it.$1 == 'iron' ? 15 : null,
+        ),
+      );
     }
 
     _settings = {
-      'pricing': {'deliveryFeeMode': 'freeForFirstOrders', 'introOrderCount': 3, 'deliveryFee': 49, 'expressFee': 149, 'serviceFee': null},
+      'pricing': {
+        'deliveryFeeMode': 'freeForFirstOrders',
+        'introOrderCount': 3,
+        'deliveryFee': 49,
+        'expressFee': 149,
+        'serviceFee': null,
+        'priceBasis': 'highest',
+        'marginType': 'pct',
+        'marginValue': 10,
+        'roundTo': 5,
+      },
       'service': {
         'expressOpenHour': 8,
         'expressCloseHour': 19,
@@ -523,7 +545,43 @@ class MockAdminApi extends AdminApi {
   }
 
   @override
-  Future<List<CatalogItem>> catalog() => _later(_catalog.map((c) => c.copy()).toList());
+  Future<List<CatalogItem>> catalog() => _later(_catalog.map(_priced).toList());
+
+  /// Demo laundries' own rates (approved: Clean Wave and FreshFold).
+  static const _ownRates = {
+    'shirt': [40, 45],
+    'tshirt': [35, 35],
+    'pant': [45, 50],
+    'under': [12, 10],
+  };
+
+  CatalogItem _priced(CatalogItem c) {
+    final rates = _ownRates[c.id] ?? [c.rate, c.rate];
+    final p = _settings['pricing'] as Json;
+    final basis = p['priceBasis'] ?? 'highest';
+    final lr = basis == 'lowest'
+        ? rates.reduce((a, b) => a < b ? a : b)
+        : basis == 'average'
+        ? (rates.reduce((a, b) => a + b) / rates.length).round()
+        : rates.reduce((a, b) => a > b ? a : b);
+    final shaped = CatalogItem.fromJson({
+      ...c.toJson(),
+      'id': c.id,
+      'laundryRate': lr,
+      'minLaundryRate': rates.reduce((a, b) => a < b ? a : b),
+      'maxLaundryRate': rates.reduce((a, b) => a > b ? a : b),
+      'laundries': rates.length,
+    });
+    return CatalogItem.fromJson({
+      ...shaped.toJson(),
+      'id': c.id,
+      'laundryRate': lr,
+      'minLaundryRate': shaped.minLaundryRate,
+      'maxLaundryRate': shaped.maxLaundryRate,
+      'laundries': rates.length,
+      'customerPrice': previewPrice(shaped, p),
+    });
+  }
 
   @override
   Future<List<CatalogItem>> saveCatalogItem(String id, CatalogItem item) {
