@@ -12,6 +12,7 @@ import 'screens/vendor/signup_screen.dart';
 import 'screens/vendor/vendor_shell.dart';
 import 'state/session.dart';
 import 'theme/theme.dart';
+import 'widgets/web_app_banner.dart';
 
 class SwoopdryApp extends StatelessWidget {
   const SwoopdryApp({super.key});
@@ -22,6 +23,8 @@ class SwoopdryApp extends StatelessWidget {
       title: 'Swoopdry',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
+      // Web only: "Add to Home Screen" hint for iPhone + push opt-in.
+      builder: (context, child) => WebAppBanner(child: child ?? const SizedBox()),
       home: const RootSwitch(),
     );
   }

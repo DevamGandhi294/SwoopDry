@@ -42,6 +42,10 @@ class AppConfig {
     defaultValue: true,
   );
 
+  /// OneSignal App ID for push notifications (public, not a secret). Empty =
+  /// push is off. Set at build time: --dart-define=ONESIGNAL_APP_ID=...
+  static const String oneSignalAppId = String.fromEnvironment('ONESIGNAL_APP_ID');
+
   /// Pretend network delay for the mock backend, so loaders are visible.
   static const Duration mockLatency = Duration(milliseconds: 450);
 

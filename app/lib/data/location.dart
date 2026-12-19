@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:geolocator/geolocator.dart';
 
 /// Phone's GPS position, asking for permission if needed.
@@ -12,6 +13,13 @@ Future<Position> currentPosition() async {
     throw Exception('Location permission is needed to set the pin.');
   }
   if (p == LocationPermission.deniedForever) {
+    if (kIsWeb) {
+      // Browsers (iPhone Safari) can't open settings for the user.
+      throw Exception(
+          'Location is blocked for this site. On iPhone: Settings > Privacy & '
+          'Security > Location Services > Safari Websites > While Using, '
+          'then tap the aA button > Website Settings > Location > Allow.');
+    }
     await Geolocator.openAppSettings();
     throw Exception('Allow location for Swoopdry in Settings, then try again.');
   }

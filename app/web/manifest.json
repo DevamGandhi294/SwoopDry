@@ -1,12 +1,14 @@
 {
-    "name": "swoopdry",
-    "short_name": "swoopdry",
-    "start_url": ".",
+    "name": "Swoopdry - Laundry pickup",
+    "short_name": "Swoopdry",
+    "id": "/",
+    "start_url": "/",
+    "scope": "/",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#122E37",
+    "theme_color": "#122E37",
+    "description": "Laundry picked up from your door, washed, ironed and delivered back.",
+    "orientation": "portrait",
     "prefer_related_applications": false,
     "icons": [
         {
