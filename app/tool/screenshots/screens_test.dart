@@ -45,6 +45,7 @@ import 'package:swoopdry/screens/vendor/signup_screen.dart';
 import 'package:swoopdry/screens/vendor/vendor_shell.dart';
 import 'package:swoopdry/state/booking_draft.dart';
 import 'package:swoopdry/state/session.dart';
+import 'package:swoopdry/widgets/pin_map.dart';
 import 'package:swoopdry/theme/theme.dart';
 
 Future<void> _loadFont(String family, List<String> files) async {
@@ -78,6 +79,9 @@ Future<void> _shot(WidgetTester t, String name, Session s, Widget page) async {
 void main() {
   final flutterRoot = Platform.environment['FLUTTER_ROOT'] ?? '/opt/flutter';
   setUpAll(() async {
+    Session.splashMin = Duration.zero;
+    PinMap.showTiles = false;
+    VendorSignupScreen.autoLocate = false;
     await _loadFont('Manrope', [for (final w in [400, 500, 600, 700, 800]) 'assets/fonts/Manrope-$w.ttf']);
     await _loadFont('MaterialIcons', ['$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']);
   });

@@ -72,7 +72,7 @@ class _OtpScreenState extends State<OtpScreen> {
           whatsappUpdates: widget.whatsappUpdates);
       if (!mounted) return;
       if (widget.popOnSuccess) {
-        await session.signedIn(r, asRole: widget.asRole);
+        await session.signedIn(r, asRole: widget.asRole, showSplash: false);
         if (mounted) Navigator.of(context).pop(true);
         return;
       }

@@ -55,38 +55,23 @@ class AccountTab extends StatelessWidget {
         ),
       ]),
       const SizedBox(height: 18),
-      IntrinsicHeight(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (free != null)
+      if (free != null)
+        SdCard(
+          color: SdColors.teal,
+          borderColor: null,
+          child: Row(children: [
+            const Icon(Icons.local_shipping_outlined, color: SdColors.lime),
+            const SizedBox(width: 12),
             Expanded(
-              child: SdCard(
-                color: SdColors.teal,
-                borderColor: null,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Overline('Free deliveries', color: Color(0xFFB9D6D3)),
-                  const SizedBox(height: 6),
-                  Text('$free left',
-                      style: const TextStyle(color: SdColors.lime, fontSize: 22, fontWeight: FontWeight.w800)),
-                  Text('of your first ${AppConfig.introOrderCount} orders',
-                      style: const TextStyle(color: Color(0xFFB9D6D3), fontSize: 12.5)),
-                ]),
-              ),
-            ),
-          if (free != null) const SizedBox(width: 12),
-          Expanded(
-            child: SdCard(
-              onTap: () => toast(context, 'Your code: ${u.myReferralCode ?? '-'}'),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Overline('Refer & earn'),
-                const SizedBox(height: 6),
-                Text(rupees(50), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                const Text("per friend's first order",
-                    style: TextStyle(color: SdColors.muted, fontSize: 12.5)),
+                Text('$free free deliveries left',
+                    style: const TextStyle(color: SdColors.lime, fontSize: 18, fontWeight: FontWeight.w800)),
+                Text('of your first ${AppConfig.introOrderCount} orders',
+                    style: const TextStyle(color: Color(0xFFB9D6D3), fontSize: 12.5)),
               ]),
             ),
-          ),
-        ]),
-      ),
+          ]),
+        ),
       const SizedBox(height: 16),
       ListCard(children: [
         ListRow(

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/location.dart';
+import '../../data/osm.dart';
 import '../../models/address.dart';
 import '../../state/session.dart';
 import '../../theme/colors.dart';
@@ -118,10 +119,16 @@ class _AddressScreenState extends State<AddressScreen> {
   Future<void> _useLocation() async {
     try {
       final pos = await currentPosition();
-      final p = await _s.api.placeForLocation(pos.latitude, pos.longitude);
-      // Keep the exact GPS point; the place only gives the area name.
+      // Real address at the GPS point from OpenStreetMap (the zone check
+      // below decides if we serve it).
+      final o = await OsmGeocoder.instance.reverse(pos.latitude, pos.longitude);
+      final area = [o.area, if (o.area.isEmpty) o.line].where((x) => x.isNotEmpty).join();
       await _choose(Place(
-          name: p.name, city: p.city, pincode: p.pincode, lat: pos.latitude, lng: pos.longitude));
+          name: area.isEmpty ? o.city : area,
+          city: o.city,
+          pincode: o.pincode,
+          lat: pos.latitude,
+          lng: pos.longitude));
     } catch (e) {
       if (mounted) showError(context, e.toString().replaceFirst('Exception: ', ''));
     }

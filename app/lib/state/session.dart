@@ -31,6 +31,10 @@ class Session extends ChangeNotifier {
 
   bool _loading = true;
 
+  /// Shortest time the splash stays up (app start and after login), so it
+  /// doesn't just flash. Screenshot/test harnesses can set it to zero.
+  static Duration splashMin = const Duration(milliseconds: 1500);
+
   /// Customer tapped "Skip" on the login screen: browse prices and count
   /// clothes without an account. Login + address are asked at booking.
   bool guest = false;
@@ -63,6 +67,7 @@ class Session extends ChangeNotifier {
 
   /// Splash: restore a saved login.
   Future<void> restore() async {
+    final minSplash = Future<void>.delayed(splashMin);
     try {
       final prefs = await SharedPreferences.getInstance();
       final t = prefs.getString(_tokenKey);
@@ -78,6 +83,7 @@ class Session extends ChangeNotifier {
     } catch (_) {
       user = null;
     }
+    await minSplash;
     _loading = false;
     notifyListeners();
   }
@@ -85,7 +91,15 @@ class Session extends ChangeNotifier {
   /// [asRole] is what the login screen was opened for (customer by default,
   /// laundry from the "Partner sign-in" link). It is only used for new
   /// numbers; a number that already has a role keeps it.
-  Future<void> signedIn(AuthResult r, {UserRole asRole = UserRole.customer}) async {
+  /// [showSplash] false keeps the current screen (login in the middle of
+  /// booking); otherwise the splash shows while the account loads.
+  Future<void> signedIn(AuthResult r,
+      {UserRole asRole = UserRole.customer, bool showSplash = true}) async {
+    final minSplash = showSplash ? Future<void>.delayed(splashMin) : Future<void>.value();
+    if (showSplash) {
+      _loading = true;
+      notifyListeners();
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_tokenKey, r.token);
     user = r.user;
@@ -96,8 +110,13 @@ class Session extends ChangeNotifier {
         // Falls back to the role question screen.
       }
     }
-    await _loadRoleData();
-    notifyListeners();
+    try {
+      await _loadRoleData();
+    } finally {
+      await minSplash;
+      _loading = false;
+      notifyListeners();
+    }
   }
 
   /// "Skip" on the login screen.
