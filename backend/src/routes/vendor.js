@@ -15,7 +15,7 @@ import {
   usageToday,
   vendorRateMap,
 } from '../services/orders.js';
-import { getCatalog } from '../settings.js';
+import { getBaseCatalog, getCatalog } from '../settings.js';
 import {
   capacityToday,
   closedForToday,
@@ -417,7 +417,7 @@ vendorRoutes.put('/capacity/today', async (req, res) => {
 
 // GET /v1/vendor/rates -> [{ itemId, name, group, unit, rate }]  The laundry's own rates (payouts). Never shown to customers.
 async function ratesFor(vendorId) {
-  const [catalog, mine] = await Promise.all([getCatalog(), vendorRateMap(vendorId)]);
+  const [catalog, mine] = await Promise.all([getBaseCatalog(), vendorRateMap(vendorId)]);
   return catalog.map((it) => ({ itemId: it.id, name: it.name, group: it.group, unit: it.unit, rate: mine[it.id] ?? it.rate }));
 }
 

@@ -568,3 +568,39 @@ test('admin login from .env', async () => {
   // A random bearer value is not accepted.
   await call('GET', '/v1/admin/stats', { token: 'test-pass-123', expect: 401 });
 });
+
+test('customer price = laundry rate + Swoopdry margin', async () => {
+  const { customerPrice, roundUp } = await import('../src/lib/customerPrice.js');
+  const P = { priceBasis: 'highest', marginType: 'pct', marginValue: 10, roundTo: 5 };
+  assert.equal(customerPrice({ rate: 40 }, [40, 50], P).price, 55); // 50 + 10% = 55
+  assert.equal(customerPrice({ rate: 40 }, [40, 50], { ...P, priceBasis: 'average' }).price, 50); // 45 + 4.5 -> 50
+  assert.equal(customerPrice({ rate: 40, marginType: 'flat', marginValue: 7 }, [40], P).price, 50); // 47 -> 50
+  assert.equal(customerPrice({ rate: 40, fixedPrice: 33 }, [40, 50], P).price, 33);
+  assert.equal(customerPrice({ rate: 12 }, [], { ...P, marginValue: 0, roundTo: 1 }).price, 12);
+  assert.equal(roundUp(44.000001, 1), 44);
+
+  const v = await pool.query(`SELECT id FROM vendors WHERE status = 'approved' LIMIT 1`);
+  assert.ok(v.rows[0], 'an approved laundry');
+  await pool.query(`INSERT INTO vendor_rates (vendor_id, item_id, rate) VALUES ($1, 'shirt', 1000)
+                    ON CONFLICT (vendor_id, item_id) DO UPDATE SET rate = 1000`, [v.rows[0].id]);
+  await call('PATCH', '/v1/admin/settings', { token: admin, body: { pricing: { marginType: 'pct', marginValue: 10, roundTo: 5 } } });
+  const shirt = () => call('GET', '/v1/catalog/items').then((l) => l.find((i) => i.id === 'shirt'));
+  assert.equal((await shirt()).rate, 1100);
+  const adm = (await call('GET', '/v1/admin/catalog', { token: admin })).find((i) => i.id === 'shirt');
+  assert.equal(adm.rate, 40); // base laundry rate unchanged
+  assert.equal(adm.maxLaundryRate, 1000);
+  assert.equal(adm.customerPrice, 1100);
+  // Per-item flat margin, then a fixed price override.
+  const body = { name: 'Shirts', group: 'Wash + Iron', rate: 40, unit: 'piece', sort: 0, active: true, marginType: 'flat', marginValue: 20 };
+  let list = await call('PUT', '/v1/admin/catalog/shirt', { token: admin, body });
+  assert.equal(list.find((i) => i.id === 'shirt').customerPrice, 1020);
+  list = await call('PUT', '/v1/admin/catalog/shirt', { token: admin, body: { ...body, fixedPrice: 45 } });
+  assert.equal(list.find((i) => i.id === 'shirt').customerPrice, 45);
+  assert.equal((await shirt()).rate, 45);
+  await call('PUT', '/v1/admin/catalog/shirt', { token: admin, body: { ...body, marginType: 'bogus' }, expect: 400 });
+  // Reset.
+  await call('PUT', '/v1/admin/catalog/shirt', { token: admin, body: { ...body, marginType: null } });
+  await call('PATCH', '/v1/admin/settings', { token: admin, body: { pricing: { marginValue: 0, roundTo: 1 } } });
+  await pool.query(`DELETE FROM vendor_rates WHERE item_id = 'shirt' AND rate = 1000`);
+  assert.equal((await shirt()).rate, 40);
+});

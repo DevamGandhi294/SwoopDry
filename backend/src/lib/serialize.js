@@ -10,8 +10,6 @@ export function userJson(u, ordersPlaced = 0) {
     role: u.role,
     name: u.name,
     email: u.email,
-    referralCode: u.referral_code,
-    myReferralCode: u.my_referral_code,
     ordersPlaced,
     walletBalance: u.wallet_balance,
     whatsappUpdates: u.whatsapp_updates,

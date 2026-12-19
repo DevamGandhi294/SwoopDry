@@ -14,7 +14,7 @@ import {
   setStatus,
   vendorPayoutFor,
 } from '../services/orders.js';
-import { DEFAULT_SETTINGS, getAllSettings, getCatalog, patchSetting } from '../settings.js';
+import { DEFAULT_SETTINGS, getAdminCatalog, getAllSettings, patchSetting } from '../settings.js';
 
 /// Admin API (Bearer token from POST /v1/admin/auth/login), used by the admin panel at admin.swoopdry.in.
 export const adminRoutes = Router();
@@ -155,17 +155,25 @@ adminRoutes.patch('/settings', async (req, res) => {
   res.json(out);
 });
 
+// GET /v1/admin/catalog -> items with base rate, margin, laundry rates and customer price
 adminRoutes.get('/catalog', async (_req, res) => {
-  res.json(await getCatalog({ includeInactive: true }));
+  res.json(await getAdminCatalog());
 });
 
-// PUT /v1/admin/catalog/:id { name, group, rate, unit, sort, active }
+// PUT /v1/admin/catalog/:id { name, group, rate (base laundry rate), unit, sort, active,
+//                            marginType: pct|flat|null, marginValue, fixedPrice }
+// null margin = use the default from settings.pricing; null fixedPrice = work it out.
 adminRoutes.put('/catalog/:id', async (req, res) => {
   const b = req.body ?? {};
   if (!/^[a-z0-9_-]{1,30}$/.test(req.params.id)) throw badRequest('id is not valid');
+  const marginType = b.marginType == null ? null : v.oneOf(b.marginType, 'marginType', ['pct', 'flat']);
+  const marginValue = marginType == null ? null : v.num(b.marginValue, 'marginValue', { min: 0, max: 100000 });
+  const fixedPrice = b.fixedPrice == null ? null : v.int(b.fixedPrice, 'fixedPrice', { min: 0, max: 100000 });
   await query(
-    `INSERT INTO catalog_items (id, name, grp, rate, unit, sort, active) VALUES ($1,$2,$3,$4,$5,$6,$7)
-     ON CONFLICT (id) DO UPDATE SET name = $2, grp = $3, rate = $4, unit = $5, sort = $6, active = $7`,
+    `INSERT INTO catalog_items (id, name, grp, rate, unit, sort, active, margin_type, margin_value, fixed_price)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+     ON CONFLICT (id) DO UPDATE SET name = $2, grp = $3, rate = $4, unit = $5, sort = $6, active = $7,
+       margin_type = $8, margin_value = $9, fixed_price = $10`,
     [
       req.params.id,
       v.str(b.name, 'name', { max: 80 }),
@@ -174,9 +182,12 @@ adminRoutes.put('/catalog/:id', async (req, res) => {
       v.str(b.unit, 'unit', { required: false, max: 20 }) ?? 'piece',
       v.int(b.sort ?? 0, 'sort', { min: 0, max: 1000 }),
       b.active !== false,
+      marginType,
+      marginValue,
+      fixedPrice,
     ],
   );
-  res.json(await getCatalog({ includeInactive: true }));
+  res.json(await getAdminCatalog());
 });
 
 // ---------------------------------------------------------------- the rest
