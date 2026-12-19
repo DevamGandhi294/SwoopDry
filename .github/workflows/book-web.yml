@@ -1,0 +1,50 @@
+name: Web booking app (Flutter Web)
+
+# Builds app/ for the browser (book.swoopdry.in). The demo build is uploaded
+# as an artifact: unzip it and serve the folder to try the app with mock data.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - ".github/workflows/book-web.yml"
+  pull_request:
+    paths:
+      - "app/**"
+      - ".github/workflows/book-web.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: book-web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Analyze, test and build for web
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v5
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - name: Build (same flags as app/deploy/deploy-book.sh, demo data)
+        run: flutter build web --release --no-web-resources-cdn --pwa-strategy=none --dart-define=USE_MOCK=true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swoopdry-web-demo
+          path: app/build/web
+          retention-days: 14

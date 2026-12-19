@@ -31,6 +31,28 @@ Purple **"Demo: …"** buttons only show on the mock backend. They fill the OTP,
 approve a laundry as if you were admin, and move an order to its next step
 (rider pickup, laundry stages, delivery) so you can click through the whole flow alone.
 
+## Web version for iPhone: book.swoopdry.in
+
+The same code builds for the browser, so **make and test every change on the
+web first**, then the Android APK gets it for free (no separate iPhone code).
+
+- Try it on your PC: `flutter run -d chrome` (demo data). For a phone-sized
+  window, open Chrome DevTools (F12) and turn on the device toolbar.
+- Against the live API: `flutter run -d chrome --dart-define=USE_MOCK=false --dart-define=API_BASE_URL=https://api.swoopdry.in`
+  (needs CORS on the API; the deployed site avoids that by proxying /v1/).
+- Deploy / update on the VPS (as root): `bash /opt/swoopdry-book/app/deploy/deploy-book.sh`
+  (first time: see the header of `deploy/deploy-book.sh`). Needs an A record `book` -> VPS.
+- Web-only code lives in `lib/platform/` (conditional import, no-op on
+  Android), `lib/widgets/web_app_banner.dart` and `web/`.
+- iPhone: "Add to Home Screen" makes it a full-screen app. The bottom bar tells
+  iPhone users how to do it.
+- Push (OneSignal web push): build with `--dart-define=ONESIGNAL_APP_ID=...`
+  (deploy script: `ONESIGNAL_APP_ID=... bash deploy-book.sh`, remembered after
+  that). Signed-in users get a "Turn on" bar; the browser is linked to the
+  user id (OneSignal external id) with a `role` tag, so the backend can send
+  to a user. iPhone only receives pushes from the Home Screen app (iOS 16.4+).
+- Not yet on the web: Razorpay (still the mock gateway on both platforms).
+
 ## Settings still being decided: `lib/config/app_config.dart`
 
 | Value | Now | Notes |

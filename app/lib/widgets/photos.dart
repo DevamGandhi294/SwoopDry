@@ -2,6 +2,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../models/photo.dart';
+import '../platform/web_env.dart';
 import '../theme/colors.dart';
 import 'common.dart';
 
@@ -58,7 +59,7 @@ class PhotoThumb extends StatelessWidget {
     if (p?.bytes != null) {
       img = Image.memory(p!.bytes!, fit: BoxFit.cover);
     } else if (p?.url != null && p!.url!.startsWith('http')) {
-      img = Image.network(p.url!, fit: BoxFit.cover,
+      img = Image.network(WebEnv.mediaUrl(p.url!), fit: BoxFit.cover,
           errorBuilder: (_, _, _) => _placeholder());
     } else {
       img = _placeholder();
