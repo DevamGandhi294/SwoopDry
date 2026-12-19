@@ -2,8 +2,8 @@ import { Router } from 'express';
 import { one, query } from '../db.js';
 import { requireUser } from '../lib/auth.js';
 import { notFound } from '../lib/errors.js';
-import { checkZone, distanceKm } from '../lib/geo.js';
-import { PLACES } from '../lib/places.js';
+import { checkZone } from '../lib/geo.js';
+import { reverseGeocode, searchPlaces } from '../providers/geocode.js';
 import { buildSlots, expressOpenNow, hourLabel } from '../lib/slots.js';
 import * as v from '../lib/validate.js';
 import { candidateVendors } from '../services/orders.js';
@@ -21,25 +21,18 @@ catalogRoutes.get('/catalog/services', async (_req, res) => {
   res.json(await getSetting('serviceRates'));
 });
 
-// GET /v1/places/search?q=powai -> [Place]
+// GET /v1/places/search?q=powai -> [Place {name, city, state, pincode, lat, lng}] (OpenStreetMap)
 catalogRoutes.get('/places/search', requireUser, async (req, res) => {
-  const q = String(req.query.q ?? '').trim().toLowerCase();
-  if (!q) return res.json([]);
-  res.json(PLACES.filter((p) => p.name.toLowerCase().includes(q) || p.pincode.startsWith(q)).slice(0, 10));
+  const q = String(req.query.q ?? '').trim().slice(0, 100);
+  if (q.length < 2) return res.json([]);
+  res.json(await searchPlaces(q));
 });
 
-// GET /v1/places/reverse?lat=&lng= -> Place (nearest known locality)
+// GET /v1/places/reverse?lat=&lng= -> Place for the phone's GPS pin (OpenStreetMap)
 catalogRoutes.get('/places/reverse', requireUser, async (req, res) => {
   const lat = v.num(req.query.lat, 'lat', { min: -90, max: 90 });
   const lng = v.num(req.query.lng, 'lng', { min: -180, max: 180 });
-  let best = PLACES[0];
-  let bestD = Infinity;
-  for (const p of PLACES) {
-    const d = distanceKm(lat, lng, p.lat, p.lng);
-    if (d < bestD) [best, bestD] = [p, d];
-  }
-  // Keep the phone's exact pin, name it after the nearest locality.
-  res.json({ ...best, lat, lng });
+  res.json(await reverseGeocode(lat, lng));
 });
 
 // GET /v1/zones/check?lat=&lng= -> ServiceCheck
@@ -48,12 +41,8 @@ catalogRoutes.get('/zones/check', async (req, res) => {
   const lng = v.num(req.query.lng, 'lng', { min: -180, max: 180 });
   const zones = await getSetting('zones');
   const z = checkZone(lat, lng, zones);
-  let areaName = z.nearestArea ?? 'this area';
-  let nearest = Infinity;
-  for (const p of PLACES) {
-    const d = distanceKm(lat, lng, p.lat, p.lng);
-    if (d < nearest) [nearest, areaName] = [d, p.name.split(',').at(-1).trim()];
-  }
+  const place = await reverseGeocode(lat, lng);
+  const areaName = place.name !== 'Pinned location' ? place.name : place.city || 'this area';
   res.json({
     serviceable: z.serviceable,
     areaName,

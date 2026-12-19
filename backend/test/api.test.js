@@ -13,6 +13,7 @@ process.env.ADMIN_TOKEN = 'test-admin';
 process.env.OTP_PROVIDER = 'dev';
 process.env.PAYMENT_PROVIDER = 'mock';
 process.env.DELIVERY_PROVIDER = 'mock';
+process.env.GEOCODER = 'builtin';
 process.env.UPLOAD_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'sd-up-'));
 process.env.PUBLIC_BASE_URL = 'http://test.local';
 
@@ -542,4 +543,14 @@ test('guest availability needs no sign-in', async () => {
   assert.ok(st.expressOpenTill);
   // With an address it still needs a token.
   await call('GET', '/v1/availability?addressId=a_x', { expect: 401 });
+});
+
+test('reverse geocode far from Mumbai is not named after a Mumbai place', async () => {
+  const t = (await login('9820044444')).token;
+  const p = await call('GET', '/v1/places/reverse?lat=25.6&lng=85.1', { token: t });
+  assert.equal(p.name, 'Pinned location');
+  assert.equal(p.lat, 25.6);
+  const z = await call('GET', '/v1/zones/check?lat=25.6&lng=85.1');
+  assert.equal(z.serviceable, false);
+  assert.equal(z.areaName, 'this area');
 });

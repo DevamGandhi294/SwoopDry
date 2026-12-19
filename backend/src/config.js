@@ -52,6 +52,12 @@ export const config = {
     razorpayKeySecret: env.RAZORPAY_KEY_SECRET || '',
   },
 
+  geocode: {
+    /// nominatim = OpenStreetMap (public server by default). builtin = small Mumbai list.
+    provider: env.GEOCODER || 'nominatim',
+    nominatimUrl: env.NOMINATIM_URL || 'https://nominatim.openstreetmap.org',
+  },
+
   delivery: {
     /// mock = fake rider, moved along by the admin "advance" endpoint.
     provider: env.DELIVERY_PROVIDER || 'mock',
