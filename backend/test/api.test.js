@@ -9,7 +9,8 @@ import { after, before, test } from 'node:test';
 
 process.env.DATABASE_URL =
   process.env.TEST_DATABASE_URL || 'postgres://swoopdry:swoopdry@localhost:5432/swoopdry_test';
-process.env.ADMIN_TOKEN = 'test-admin';
+process.env.ADMIN_USERNAME = 'admin';
+process.env.ADMIN_PASSWORD = 'test-pass-123';
 process.env.OTP_PROVIDER = 'dev';
 process.env.PAYMENT_PROVIDER = 'mock';
 process.env.DELIVERY_PROVIDER = 'mock';
@@ -29,6 +30,7 @@ before(async () => {
   await ensureDefaults();
   server = createApp().listen(0);
   base = `http://127.0.0.1:${server.address().port}`;
+  admin = (await call('POST', '/v1/admin/auth/login', { body: { username: 'admin', password: 'test-pass-123' } })).token;
 });
 
 after(async () => {
@@ -50,7 +52,7 @@ async function call(method, p, { token, body, expect = 200 } = {}) {
   assert.equal(res.status, expect, `${method} ${p} -> ${res.status} ${text}`);
   return data;
 }
-const admin = 'test-admin';
+let admin; // admin session token, set in before()
 
 async function login(phone) {
   const s = await call('POST', '/v1/auth/otp', { body: { phone, channel: 'whatsapp' } });
@@ -554,25 +556,15 @@ test('guest availability needs no sign-in', async () => {
   await call('GET', '/v1/availability?addressId=a_x', { expect: 401 });
 });
 
-test('admin username + password login', async () => {
-  const { hashPassword } = await import('../src/lib/passwords.js');
-  await pool.query('INSERT INTO admin_users (username, password_hash) VALUES ($1, $2)', ['devv', await hashPassword('s3cret-pass')]);
-  await call('POST', '/v1/admin/auth/login', { body: { username: 'devv', password: 'wrong-pass' }, expect: 401 });
-  await call('POST', '/v1/admin/auth/login', { body: { username: 'nobody', password: 's3cret-pass' }, expect: 401 });
-  const s = await call('POST', '/v1/admin/auth/login', { body: { username: ' Devv ', password: 's3cret-pass' } });
-  assert.equal(s.username, 'devv');
-  assert.equal((await call('GET', '/v1/admin/auth/me', { token: s.token })).username, 'devv');
-  await call('GET', '/v1/admin/stats', { token: s.token });
-  // The .env token still works as a backup.
-  assert.equal((await call('GET', '/v1/admin/auth/me', { token: admin })).username, 'token');
-  // Change password: other sessions are signed out, this one stays.
-  const other = await call('POST', '/v1/admin/auth/login', { body: { username: 'devv', password: 's3cret-pass' } });
-  await call('POST', '/v1/admin/auth/password', { token: s.token, body: { current: 'nope', next: 'new-pass-123' }, expect: 400 });
-  await call('POST', '/v1/admin/auth/password', { token: s.token, body: { current: 's3cret-pass', next: 'short' }, expect: 400 });
-  await call('POST', '/v1/admin/auth/password', { token: s.token, body: { current: 's3cret-pass', next: 'new-pass-123' } });
-  await call('GET', '/v1/admin/stats', { token: other.token, expect: 401 });
+test('admin login from .env', async () => {
+  await call('POST', '/v1/admin/auth/login', { body: { username: 'admin', password: 'wrong-pass' }, expect: 401 });
+  await call('POST', '/v1/admin/auth/login', { body: { username: 'nobody', password: 'test-pass-123' }, expect: 401 });
+  const s = await call('POST', '/v1/admin/auth/login', { body: { username: ' Admin ', password: 'test-pass-123' } });
+  assert.equal(s.username, 'admin');
+  assert.equal((await call('GET', '/v1/admin/auth/me', { token: s.token })).username, 'admin');
   await call('GET', '/v1/admin/stats', { token: s.token });
   await call('POST', '/v1/admin/auth/logout', { token: s.token });
   await call('GET', '/v1/admin/stats', { token: s.token, expect: 401 });
-  await call('POST', '/v1/admin/auth/login', { body: { username: 'devv', password: 'new-pass-123' } });
+  // A random bearer value is not accepted.
+  await call('GET', '/v1/admin/stats', { token: 'test-pass-123', expect: 401 });
 });

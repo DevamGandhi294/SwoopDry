@@ -16,7 +16,7 @@ import {
 } from '../services/orders.js';
 import { DEFAULT_SETTINGS, getAllSettings, getCatalog, patchSetting } from '../settings.js';
 
-/// Admin API (Bearer ADMIN_TOKEN), used by the admin panel at admin.swoopdry.in.
+/// Admin API (Bearer token from POST /v1/admin/auth/login), used by the admin panel at admin.swoopdry.in.
 export const adminRoutes = Router();
 
 // ------------------------------------------------------------------ laundries

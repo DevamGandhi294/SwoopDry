@@ -11,7 +11,7 @@ await ensureDefaults();
 if (isProd && providers.otp.name === 'dev') {
   console.warn('[warn] OTP_PROVIDER=dev: every number signs in with the fixed test code. Testing only.');
 }
-if (!config.adminToken) console.warn('[warn] ADMIN_TOKEN is empty, so /v1/admin is locked.');
+if (!config.admin.username || !config.admin.password) console.warn('[warn] ADMIN_USERNAME / ADMIN_PASSWORD not set, so the admin panel is locked.');
 
 const server = createApp().listen(config.port, () => {
   console.log(
