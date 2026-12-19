@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../config/app_config.dart';
+import '../../models/user.dart';
 import '../../state/session.dart';
 import '../../theme/colors.dart';
 import '../../widgets/common.dart';
@@ -13,9 +14,21 @@ import '../../widgets/format.dart';
 /// 03 · Code (OTP). One hidden field drives 6 boxes, so typing auto-advances
 /// and pasting fills all of them. Auto-submits on the 6th digit.
 class OtpScreen extends StatefulWidget {
-  const OtpScreen({super.key, required this.phone, required this.whatsappUpdates});
+  const OtpScreen({
+    super.key,
+    required this.phone,
+    required this.whatsappUpdates,
+    this.asRole = UserRole.customer,
+    this.popOnSuccess = false,
+  });
   final String phone;
   final bool whatsappUpdates;
+
+  /// Role for a new number (from the login screen's partner link).
+  final UserRole asRole;
+
+  /// Booking flow: pop `true` instead of leaving the sign-in stack.
+  final bool popOnSuccess;
 
   @override
   State<OtpScreen> createState() => _OtpScreenState();
@@ -58,9 +71,14 @@ class _OtpScreenState extends State<OtpScreen> {
       final r = await session.api.verifyOtp(widget.phone, _ctrl.text,
           whatsappUpdates: widget.whatsappUpdates);
       if (!mounted) return;
+      if (widget.popOnSuccess) {
+        await session.signedIn(r, asRole: widget.asRole, showSplash: false);
+        if (mounted) Navigator.of(context).pop(true);
+        return;
+      }
       // Leave the sign-in stack; the root switches to the user's home.
       Navigator.of(context).popUntil((r) => r.isFirst);
-      await session.signedIn(r);
+      await session.signedIn(r, asRole: widget.asRole);
     } catch (e) {
       if (!mounted) return;
       setState(() {

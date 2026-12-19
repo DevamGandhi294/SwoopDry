@@ -31,7 +31,55 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.text('B-1204, Eden Tower'), findsOneWidget);
-    expect(find.text('Services'), findsOneWidget);
-    expect(find.text('Order SD-24817'), findsOneWidget);
+    expect(find.text('ONGOING ORDER'), findsOneWidget);
+    expect(find.text('Track order'), findsOneWidget);
+    expect(find.text('Book Express'), findsOneWidget);
+    expect(find.text('Book Standard'), findsOneWidget);
+  });
+
+  testWidgets('Skip opens Home as a guest with prices and booking buttons', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(ChangeNotifierProvider(
+      create: (_) => Session(api: MockSwoopdryApi(), payments: MockPaymentGateway())..restore(),
+      child: const SwoopdryApp(),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Log in'), findsOneWidget);
+    expect(find.text('Book Standard'), findsOneWidget);
+    expect(find.text('Rates'), findsOneWidget);
+    expect(find.text('ONGOING ORDER'), findsNothing);
+  });
+
+  testWidgets('Vendor sign-in link switches the login screen to vendors', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(ChangeNotifierProvider(
+      create: (_) => Session(api: MockSwoopdryApi(), payments: MockPaymentGateway())..restore(),
+      child: const SwoopdryApp(),
+    ));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Run a laundry? Vendor sign-in'));
+    await tester.tap(find.text('Run a laundry? Vendor sign-in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Vendor sign-in'), findsOneWidget);
+    expect(find.text('Skip'), findsNothing);
+  });
+
+  testWidgets('vendor opens on Home with Punch button, load and new orders', (tester) async {
+    SharedPreferences.setMockInitialValues({'sd_token': 'mock-9930055210'});
+    await tester.pumpWidget(ChangeNotifierProvider(
+      create: (_) => Session(api: MockSwoopdryApi(), payments: MockPaymentGateway())..restore(),
+      child: const SwoopdryApp(),
+    ));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('Clean Wave Laundry'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is Text && (w.data == 'Punch in' || w.data == 'Punch out')),
+        findsOneWidget);
+    expect(find.text("Today's load"), findsOneWidget);
+    expect(find.text('Income'), findsOneWidget); // bottom bar
+    await tester.pumpWidget(const SizedBox());
   });
 }

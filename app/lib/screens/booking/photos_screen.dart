@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../state/booking_draft.dart';
+import '../../state/session.dart';
 import '../../theme/colors.dart';
 import '../../widgets/common.dart';
 import '../../widgets/photos.dart';
@@ -63,11 +64,17 @@ class PhotosScreen extends StatelessWidget {
       bottomNavigationBar: BottomActions(children: [
         FilledButton(
           onPressed: d.hasPhotos
-              ? () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => ChangeNotifierProvider.value(
-                      value: d, child: const PickupScreen())))
+              ? () async {
+                  final nav = Navigator.of(context);
+                  if (!await ensureReadyToBook(context, d)) return;
+                  nav.push(MaterialPageRoute(
+                      builder: (_) => ChangeNotifierProvider.value(
+                          value: d, child: const PickupScreen())));
+                }
               : null,
-          child: const Text('Next: pickup time'),
+          child: Text(context.select<Session, bool>((s) => s.user == null)
+              ? 'Next: log in & pickup time'
+              : 'Next: pickup time'),
         ),
       ]),
     );

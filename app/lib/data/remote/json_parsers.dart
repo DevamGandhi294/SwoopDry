@@ -53,22 +53,13 @@ Order parseOrder(dynamic raw) {
     customerName: j['customerName'] as String?,
     vendorPayout: (j['vendorPayout'] as num?)?.toInt(),
     hasIssue: j['hasIssue'] as bool? ?? false,
+    readyBy: j['readyBy'] == null ? null : _dt(j['readyBy']),
+    vendorIssue: j['vendorIssue'] as String?,
   );
 }
 
-VendorSettings parseVendorSettings(Map<String, dynamic> j) => VendorSettings(
-      accepting: j['accepting'] as bool? ?? true,
-      autoAccept: j['autoAccept'] as bool? ?? true,
-      express: j['express'] as bool? ?? true,
-      expressSlots: (j['expressSlots'] as num?)?.toInt() ?? 6,
-      capacityPieces: (j['capacityPieces'] as num?)?.toInt() ?? 300,
-      radiusKm: (j['radiusKm'] as num?)?.toDouble() ?? 5,
-      opens: j['opens'] as String? ?? '8:00 AM',
-      closes: j['closes'] as String? ?? '9:00 PM',
-      days: ((j['days'] as List?) ?? [1, 2, 3, 4, 5, 6, 7])
-          .map((e) => (e as num).toInt())
-          .toSet(),
-    );
+VendorSettings parseVendorSettings(Map<String, dynamic> j) =>
+    VendorSettings.fromJson(j);
 
 VendorProfile parseVendor(Map<String, dynamic> j) => VendorProfile(
       shopName: j['shopName'] as String,
@@ -90,31 +81,33 @@ VendorProfile parseVendor(Map<String, dynamic> j) => VendorProfile(
       onTimePct: (j['onTimePct'] as num?)?.toDouble() ?? 0,
       countIssuePct: (j['countIssuePct'] as num?)?.toDouble() ?? 0,
       reworkPct: (j['reworkPct'] as num?)?.toDouble() ?? 0,
-      rateCard: ((j['rateCard'] as Map?) ?? {})
-          .map((k, v) => MapEntry(k as String, (v as num).toInt())),
       staffPhones: ((j['staffPhones'] as List?) ?? []).cast<String>(),
     );
 
-Map<String, dynamic> vendorToJson(VendorProfile p) => {
-      'shopName': p.shopName,
-      'ownerName': p.ownerName,
-      'address': p.address,
-      'lat': p.lat,
-      'lng': p.lng,
-      'services': p.services.toList(),
-      'settings': p.settings.toJson(),
-      'docs': {
-        'shopPhoto': p.docs.shopPhoto?.url,
-        'machinesPhoto': p.docs.machinesPhoto?.url,
-        'ownerId': p.docs.ownerId?.url,
-        'licence': p.docs.licence?.url,
-        'gst': p.docs.gst?.url,
-      },
-      'accountHolder': p.accountHolder,
-      'accountNumber': p.accountNumber,
-      'ifsc': p.ifsc,
-      'upiId': p.upiId,
-    };
+Map<String, dynamic> vendorToJson(VendorProfile p) {
+  final docs = {
+    'shopPhoto': p.docs.shopPhoto?.url,
+    'machinesPhoto': p.docs.machinesPhoto?.url,
+    'ownerId': p.docs.ownerId?.url,
+    'licence': p.docs.licence?.url,
+    'gst': p.docs.gst?.url,
+  }..removeWhere((_, v) => v == null);
+  // Only what's filled in: documents and bank details are optional.
+  return {
+    'shopName': p.shopName,
+    'ownerName': p.ownerName,
+    'address': p.address,
+    'lat': p.lat,
+    'lng': p.lng,
+    'services': p.services.toList(),
+    'settings': p.settings.toJson(),
+    if (docs.isNotEmpty) 'docs': docs,
+    'accountHolder': ?p.accountHolder,
+    'accountNumber': ?p.accountNumber,
+    'ifsc': ?p.ifsc,
+    'upiId': ?p.upiId,
+  };
+}
 
 WeeklyEarnings parseEarnings(Map<String, dynamic> j) => WeeklyEarnings(
       weekLabel: j['weekLabel'] as String,

@@ -30,6 +30,14 @@ class Session extends ChangeNotifier {
   static const _tokenKey = 'sd_token';
 
   bool _loading = true;
+
+  /// Shortest time the splash stays up (app start and after login), so it
+  /// doesn't just flash. Screenshot/test harnesses can set it to zero.
+  static Duration splashMin = const Duration(milliseconds: 1500);
+
+  /// Customer tapped "Skip" on the login screen: browse prices and count
+  /// clothes without an account. Login + address are asked at booking.
+  bool guest = false;
   AppUser? user;
   List<Address> addresses = [];
   Address? selectedAddress;
@@ -40,13 +48,12 @@ class Session extends ChangeNotifier {
   AppStage get stage {
     final u = user;
     if (_loading) return AppStage.loading;
-    if (u == null) return AppStage.signedOut;
+    if (u == null) return guest ? AppStage.customerHome : AppStage.signedOut;
     switch (u.role) {
       case null:
         return AppStage.chooseRole;
       case UserRole.customer:
-        if (!u.hasProfile) return AppStage.customerProfile;
-        if (addresses.isEmpty) return AppStage.customerAddress;
+        // Name and address are asked when the customer books, not up front.
         return AppStage.customerHome;
       case UserRole.laundry:
         final v = vendor;
@@ -60,6 +67,7 @@ class Session extends ChangeNotifier {
 
   /// Splash: restore a saved login.
   Future<void> restore() async {
+    final minSplash = Future<void>.delayed(splashMin);
     try {
       final prefs = await SharedPreferences.getInstance();
       final t = prefs.getString(_tokenKey);
@@ -75,17 +83,49 @@ class Session extends ChangeNotifier {
     } catch (_) {
       user = null;
     }
+    await minSplash;
     _loading = false;
     notifyListeners();
   }
 
-  Future<void> signedIn(AuthResult r) async {
+  /// [asRole] is what the login screen was opened for (customer by default,
+  /// laundry from the "Partner sign-in" link). It is only used for new
+  /// numbers; a number that already has a role keeps it.
+  /// [showSplash] false keeps the current screen (login in the middle of
+  /// booking); otherwise the splash shows while the account loads.
+  Future<void> signedIn(AuthResult r,
+      {UserRole asRole = UserRole.customer, bool showSplash = true}) async {
+    final minSplash = showSplash ? Future<void>.delayed(splashMin) : Future<void>.value();
+    if (showSplash) {
+      _loading = true;
+      notifyListeners();
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_tokenKey, r.token);
     user = r.user;
-    await _loadRoleData();
+    if (user!.role == null) {
+      try {
+        user = await api.setRole(asRole);
+      } catch (_) {
+        // Falls back to the role question screen.
+      }
+    }
+    try {
+      await _loadRoleData();
+    } finally {
+      await minSplash;
+      _loading = false;
+      notifyListeners();
+    }
+  }
+
+  /// "Skip" on the login screen.
+  void continueAsGuest() {
+    guest = true;
     notifyListeners();
   }
+
+  bool get isGuest => user == null;
 
   Future<void> _loadRoleData() async {
     final u = user;
@@ -129,6 +169,29 @@ class Session extends ChangeNotifier {
     return saved;
   }
 
+  Future<Address> updateAddress(Address a) async {
+    final saved = await api.updateAddress(a);
+    addresses = await api.getAddresses();
+    if (selectedAddress?.id == saved.id) selectedAddress = saved;
+    notifyListeners();
+    return saved;
+  }
+
+  Future<void> deleteAddress(String id) async {
+    await api.deleteAddress(id);
+    addresses = await api.getAddresses();
+    if (selectedAddress?.id == id) {
+      selectedAddress = addresses.isEmpty ? null : addresses.first;
+    }
+    notifyListeners();
+  }
+
+  /// Deletes the account on the server, then clears this phone.
+  Future<void> deleteAccount() async {
+    await api.deleteAccount();
+    await logout();
+  }
+
   void selectAddress(Address a) {
     selectedAddress = a;
     notifyListeners();
@@ -157,6 +220,7 @@ class Session extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_tokenKey);
     user = null;
+    guest = false;
     vendor = null;
     addresses = [];
     selectedAddress = null;

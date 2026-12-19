@@ -5,10 +5,12 @@ import '../../config/app_config.dart';
 import '../../models/address.dart';
 import '../../models/catalog.dart';
 import '../../models/order.dart';
+import '../../models/pricing.dart';
 import '../../state/session.dart';
 import '../../theme/colors.dart';
 import '../../widgets/common.dart';
 import '../../widgets/format.dart';
+import '../../widgets/login_prompt.dart';
 import '../../widgets/timeline.dart';
 import '../booking/booking_flow.dart';
 import 'address_screen.dart';
@@ -21,7 +23,10 @@ class _HomeData {
   final Order? active;
 }
 
-/// 07 · Home.
+/// 07 · Home. Works for guests too (no login, no address).
+///
+/// Top to bottom: who/where, the ongoing order (highlighted), two clear
+/// "Book" buttons for Express and Standard, then the per-piece rates.
 class HomeTab extends StatelessWidget {
   const HomeTab({super.key, required this.onOpenOrders});
   final VoidCallback onOpenOrders;
@@ -29,18 +34,18 @@ class HomeTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<Session>();
-    final addr = s.selectedAddress!;
+    final addr = s.selectedAddress;
     return FutureView<_HomeData>(
-      key: ValueKey(addr.id),
+      key: ValueKey('${s.user?.id}-${addr?.id}'),
       load: () async {
-        final r = await Future.wait([
-          s.api.getServiceStatus(addr.id),
-          s.api.getServiceRates(),
-          s.api.getMyOrders(),
-        ]);
-        final orders = r[2] as List<Order>;
-        return _HomeData(r[0] as ServiceStatus, r[1] as List<ServiceRate>,
-            orders.where((o) => o.status.isActive).firstOrNull);
+        final status = await loadServiceStatus(s, addr?.id);
+        final rates = await s.api.getServiceRates();
+        Order? active;
+        if (s.user != null) {
+          final orders = await s.api.getMyOrders();
+          active = orders.where((o) => o.status.isActive).firstOrNull;
+        }
+        return _HomeData(status, rates, active);
       },
       builder: (context, d, reload) => RefreshIndicator(
         color: SdColors.teal,
@@ -49,20 +54,39 @@ class HomeTab extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           children: [
             _header(context, s, addr),
-            const SizedBox(height: 18),
-            IntrinsicHeight(
-              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Expanded(child: _expressCard(context, d.status, reload)),
-                const SizedBox(width: 12),
-                Expanded(child: _standardCard(context, reload)),
-              ]),
-            ),
             if (d.active != null) ...[
-              const SizedBox(height: 14),
-              _activeStrip(context, d.active!, reload),
+              const SizedBox(height: 18),
+              _ongoing(context, d.active!, reload),
             ],
-            SectionTitle('Services',
-                trailing: const Text('Laundry rates, per piece',
+            const SectionTitle('Book a pickup'),
+            _bookCard(
+              context,
+              icon: Icons.bolt_rounded,
+              title: 'Express',
+              lines: d.status.expressAvailable
+                  ? 'Rider in ~${d.status.expressPickupMinutes} min · back in ~${d.status.expressReturnHours} hours'
+                  : 'Closed now · opens at ${d.status.nextExpressAt}',
+              note: '+${rupees(AppConfig.expressFee)} Express fee',
+              button: 'Book Express',
+              dark: true,
+              enabled: d.status.expressAvailable,
+              onTap: () => _start(context, OrderSpeed.express, reload),
+            ),
+            const SizedBox(height: 12),
+            _bookCard(
+              context,
+              icon: Icons.event_available_outlined,
+              title: 'Standard',
+              lines: 'Pick a pickup slot · back in 24–48 hours',
+              note: 'No extra fee',
+              button: 'Book Standard',
+              dark: false,
+              enabled: true,
+              onTap: () => _start(context, OrderSpeed.standard, reload),
+            ),
+            _freeDeliveryNote(s),
+            SectionTitle('Rates',
+                trailing: const Text('per piece',
                     style: TextStyle(color: SdColors.muted, fontSize: 12.5))),
             for (final r in d.rates) _rateRow(r),
           ],
@@ -71,92 +95,192 @@ class HomeTab extends StatelessWidget {
     );
   }
 
-  Widget _header(BuildContext context, Session s, Address addr) => Row(children: [
-        Expanded(
-          child: InkWell(
-            onTap: () => _pickAddress(context, s),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Overline('Pickup from · ${addr.labelText}'),
-              const SizedBox(height: 4),
-              Row(children: [
-                Flexible(
-                  child: Text(addr.building,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
-                ),
-                const Icon(Icons.keyboard_arrow_down),
-              ]),
-            ]),
-          ),
+  Widget _header(BuildContext context, Session s, Address? addr) {
+    if (s.user == null) {
+      return Row(children: [
+        const SdLogo(size: 40),
+        const SizedBox(width: 10),
+        const Expanded(
+          child: Text('swoopdry',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 22, color: SdColors.teal)),
         ),
-        Initials(s.user?.initials ?? 'S'),
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
+          onPressed: () => openLogin(context),
+          child: const Text('Log in'),
+        ),
       ]);
+    }
+    return Row(children: [
+      Expanded(
+        child: InkWell(
+          onTap: () => addr == null
+              ? Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const AddressScreen()))
+              : _pickAddress(context, s),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Overline(addr == null ? 'Pickup from' : 'Pickup from · ${addr.labelText}'),
+            const SizedBox(height: 4),
+            Row(children: [
+              Flexible(
+                child: Text(addr?.building ?? 'Add pickup address',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 17,
+                        color: addr == null ? SdColors.teal : SdColors.night)),
+              ),
+              Icon(addr == null ? Icons.add : Icons.keyboard_arrow_down,
+                  color: addr == null ? SdColors.teal : SdColors.night),
+            ]),
+          ]),
+        ),
+      ),
+      Initials(s.user?.initials ?? 'S'),
+    ]);
+  }
 
   Future<void> _start(BuildContext context, OrderSpeed speed, VoidCallback reload) async {
     await startBooking(context, speed);
     reload();
   }
 
-  Widget _expressCard(BuildContext context, ServiceStatus st, VoidCallback reload) {
-    final on = st.expressAvailable;
+  /// Big, obviously tappable booking card with a real button inside.
+  Widget _bookCard(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String lines,
+    required String note,
+    required String button,
+    required bool dark,
+    required bool enabled,
+    required VoidCallback onTap,
+  }) {
+    final bg = !enabled
+        ? const Color(0xFFDCE4E2)
+        : dark
+            ? SdColors.teal
+            : Colors.white;
+    final fg = !enabled ? SdColors.muted : (dark ? Colors.white : SdColors.night);
+    final sub = !enabled ? SdColors.muted : (dark ? const Color(0xFFB9D6D3) : SdColors.muted);
     return SdCard(
-      color: on ? SdColors.teal : const Color(0xFFDCE4E2),
-      borderColor: null,
-      onTap: on ? () => _start(context, OrderSpeed.express, reload) : null,
+      color: bg,
+      borderColor: dark || !enabled ? null : SdColors.border,
+      onTap: enabled ? onTap : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        on ? Badge2.lime('EXPRESS') : Badge2.muted('EXPRESS'),
+        Row(children: [
+          IconTile(icon,
+              bg: !enabled ? Colors.white : (dark ? SdColors.lime : SdColors.aquaSoft),
+              fg: !enabled ? SdColors.faint : (dark ? SdColors.night : SdColors.teal)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: TextStyle(color: fg, fontSize: 19, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(lines, style: TextStyle(color: sub, fontSize: 13)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(
+            child: Text(note,
+                style: TextStyle(
+                    color: dark && enabled ? SdColors.lime : sub,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13)),
+          ),
+          FilledButton.icon(
+            onPressed: enabled ? onTap : null,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              backgroundColor: dark ? SdColors.lime : SdColors.teal,
+              foregroundColor: dark ? SdColors.night : Colors.white,
+            ),
+            iconAlignment: IconAlignment.end,
+            icon: const Icon(Icons.arrow_forward_rounded, size: 20),
+            label: Text(button),
+          ),
+        ]),
+      ]),
+    );
+  }
+
+  /// Highlighted card for an order in progress.
+  Widget _ongoing(BuildContext context, Order o, VoidCallback reload) {
+    Future<void> open() async {
+      await Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => TrackScreen(orderId: o.id)));
+      reload();
+    }
+
+    final eta = o.rider != null &&
+            (o.status == OrderStatus.riderToPickup || o.status == OrderStatus.outForDelivery)
+        ? 'Rider ${o.rider!.etaMinutes} min away'
+        : 'Back by ${timeOfDay(o.promisedBy)}';
+    return Container(
+      decoration: BoxDecoration(
+        color: SdColors.night,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: SdColors.lime, width: 2),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Badge2.lime('ONGOING ORDER'),
+          const Spacer(),
+          Text(o.id,
+              style: const TextStyle(color: Color(0xFFB9D6D3), fontWeight: FontWeight.w700)),
+        ]),
         const SizedBox(height: 12),
-        Text('Back in\n~${st.expressReturnHours} hours',
-            style: TextStyle(
-                color: on ? Colors.white : SdColors.muted,
-                fontSize: 20,
-                height: 1.2,
-                fontWeight: FontWeight.w800)),
-        const SizedBox(height: 8),
-        Text(
-          on
-              ? 'Pickup in ~${st.expressPickupMinutes} min · +${rupees(AppConfig.expressFee)}'
-              : 'Next express at ${st.nextExpressAt}',
-          style: TextStyle(
-              color: on ? const Color(0xFFB9D6D3) : SdColors.muted, fontSize: 12.5),
+        Text(o.status.label,
+            style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 2),
+        Text('${o.status.activity} · $eta',
+            style: const TextStyle(color: Color(0xFFB9D6D3), fontSize: 13)),
+        const SizedBox(height: 14),
+        SegmentBar(total: 6, done: o.status.step, onDark: true),
+        const SizedBox(height: 14),
+        FilledButton.icon(
+          onPressed: open,
+          style: FilledButton.styleFrom(
+            backgroundColor: SdColors.lime,
+            foregroundColor: SdColors.night,
+            minimumSize: const Size.fromHeight(46),
+          ),
+          icon: const Icon(Icons.location_searching_rounded, size: 20),
+          label: const Text('Track order'),
         ),
       ]),
     );
   }
 
-  Widget _standardCard(BuildContext context, VoidCallback reload) => SdCard(
-        onTap: () => _start(context, OrderSpeed.standard, reload),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Badge2('STANDARD', bg: SdColors.aquaSoft),
-          const SizedBox(height: 12),
-          const Text('Back in\n24–48 h',
-              style: TextStyle(fontSize: 20, height: 1.2, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          const Text('Pick a slot · no extra fee',
-              style: TextStyle(color: SdColors.muted, fontSize: 12.5)),
+  Widget _freeDeliveryNote(Session s) {
+    final left = Pricing.freeDeliveriesLeft(s.user?.ordersPlaced ?? 0);
+    if (left == null || left == 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: SdCard(
+        color: SdColors.limeSoft,
+        borderColor: null,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(children: [
+          const Icon(Icons.local_shipping_outlined, color: SdColors.teal, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              s.user == null
+                  ? 'Free pickup & delivery on your first ${AppConfig.introOrderCount} orders'
+                  : 'Free pickup & delivery: $left of ${AppConfig.introOrderCount} left',
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+            ),
+          ),
         ]),
-      );
-
-  Widget _activeStrip(BuildContext context, Order o, VoidCallback reload) => SdCard(
-        borderColor: SdColors.aqua,
-        onTap: () async {
-          await Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => TrackScreen(orderId: o.id)));
-          reload();
-        },
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Text('Order ${o.id}', style: const TextStyle(fontWeight: FontWeight.w700)),
-            const Spacer(),
-            Badge2(o.status.label),
-          ]),
-          const SizedBox(height: 12),
-          SegmentBar(total: 6, done: o.status.step),
-          const SizedBox(height: 10),
-          Text('${o.status.activity} · back by ${timeOfDay(o.promisedBy)}',
-              style: const TextStyle(color: SdColors.muted, fontSize: 12.5)),
-        ]),
-      );
+      ),
+    );
+  }
 
   Widget _rateRow(ServiceRate r) {
     final (icon, bg, fg) = switch (r.kind) {

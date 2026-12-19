@@ -28,7 +28,7 @@ class PayScreen extends StatelessWidget {
     // 2. Create order (awaiting payment). Backend re-checks the total.
     final intent = await s.api.createOrder(OrderRequest(
       speed: d.speed,
-      addressId: d.address.id,
+      addressId: d.address!.id,
       counts: Map.of(d.counts)..removeWhere((_, v) => v == 0),
       photos: photos,
       slotId: d.slot?.id,

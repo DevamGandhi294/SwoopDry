@@ -8,6 +8,7 @@ import '../../theme/colors.dart';
 import '../../widgets/common.dart';
 import '../../widgets/format.dart';
 import '../../widgets/timeline.dart';
+import 'docs_screen.dart';
 import 'signup_screen.dart';
 
 /// V3 · Pending approval. Stays here until the admin approves.
@@ -33,21 +34,43 @@ class VendorPendingScreen extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         ScreenIntro(
-          rejected ? 'Your laundry needs changes' : 'Your laundry is under review',
+          rejected ? 'Your vendor sign-up needs changes' : 'Your vendor sign-up is under review',
           subtitle: rejected
               ? (v.rejectReason ?? 'Our team left a note on WhatsApp.')
-              : 'Our team checks your documents and may visit the shop. This usually takes '
+              : 'Our team will call you and visit the shop. This usually takes '
                   "1–2 working days. We'll message you on WhatsApp.",
         ),
         Timeline(steps: [
           TimelineStep('Details submitted',
               subtitle: v.submittedAt == null ? null : dateTime(v.submittedAt!),
               state: StepState2.done),
-          TimelineStep('Documents check',
+          TimelineStep('Call & shop visit',
               subtitle: rejected ? 'Needs changes' : 'In progress', state: StepState2.current),
-          TimelineStep('Shop visit & test order'),
+          TimelineStep('Test order'),
           TimelineStep('Live: start getting orders'),
         ]),
+        const SizedBox(height: 8),
+        SdCard(
+          onTap: () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => VendorDocsScreen(vendor: v))),
+          child: Row(children: [
+            const IconTile(Icons.upload_file_outlined),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Add documents & bank (optional)',
+                    style: TextStyle(fontWeight: FontWeight.w700)),
+                Text(
+                  v.docs.requiredDone || v.payoutText != 'Not added'
+                      ? 'Some added · tap to update'
+                      : 'Speeds up approval. Payouts need a bank account or UPI ID.',
+                  style: const TextStyle(color: SdColors.muted, fontSize: 12.5),
+                ),
+              ]),
+            ),
+            const Icon(Icons.chevron_right, color: SdColors.faint),
+          ]),
+        ),
         if (s.demo != null)
           DemoButton(
             label: 'approve as admin',

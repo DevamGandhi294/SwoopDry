@@ -134,7 +134,7 @@ class _ProcessScreenState extends State<ProcessScreen> {
     final packedDone = o.status == OrderStatus.packed;
 
     return Scaffold(
-      appBar: AppBar(title: Text(o.id), actions: [
+      appBar: AppBar(title: Text('Tracking ID · ${o.trackingId}'), actions: [
         Padding(
           padding: const EdgeInsets.only(right: 16),
           child: Center(

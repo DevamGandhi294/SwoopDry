@@ -7,7 +7,9 @@ import '../../state/session.dart';
 import '../../theme/colors.dart';
 import '../../widgets/common.dart';
 import '../../widgets/format.dart';
-import 'address_screen.dart';
+import '../../widgets/login_prompt.dart';
+import '../../widgets/delete_account.dart';
+import 'saved_addresses_screen.dart';
 import 'details_screen.dart';
 
 /// 18 · Account.
@@ -17,7 +19,23 @@ class AccountTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<Session>();
-    final u = s.user!;
+    final u = s.user;
+    if (u == null) {
+      return Column(children: [
+        const Expanded(
+          child: LoginPrompt(
+            icon: Icons.person_outline,
+            title: 'Log in to Swoopdry',
+            body: 'Save your addresses, track orders and get your free deliveries.',
+          ),
+        ),
+        TextButton(
+          onPressed: s.logout,
+          child: const Text('Run a laundry? Vendor sign-in'),
+        ),
+        const SizedBox(height: 16),
+      ]);
+    }
     final free = Pricing.freeDeliveriesLeft(u.ordersPlaced);
     return ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 24), children: [
       Row(children: [
@@ -37,38 +55,23 @@ class AccountTab extends StatelessWidget {
         ),
       ]),
       const SizedBox(height: 18),
-      IntrinsicHeight(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (free != null)
+      if (free != null)
+        SdCard(
+          color: SdColors.teal,
+          borderColor: null,
+          child: Row(children: [
+            const Icon(Icons.local_shipping_outlined, color: SdColors.lime),
+            const SizedBox(width: 12),
             Expanded(
-              child: SdCard(
-                color: SdColors.teal,
-                borderColor: null,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Overline('Free deliveries', color: Color(0xFFB9D6D3)),
-                  const SizedBox(height: 6),
-                  Text('$free left',
-                      style: const TextStyle(color: SdColors.lime, fontSize: 22, fontWeight: FontWeight.w800)),
-                  Text('of your first ${AppConfig.introOrderCount} orders',
-                      style: const TextStyle(color: Color(0xFFB9D6D3), fontSize: 12.5)),
-                ]),
-              ),
-            ),
-          if (free != null) const SizedBox(width: 12),
-          Expanded(
-            child: SdCard(
-              onTap: () => toast(context, 'Your code: ${u.myReferralCode ?? '-'}'),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Overline('Refer & earn'),
-                const SizedBox(height: 6),
-                Text(rupees(50), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                const Text("per friend's first order",
-                    style: TextStyle(color: SdColors.muted, fontSize: 12.5)),
+                Text('$free free deliveries left',
+                    style: const TextStyle(color: SdColors.lime, fontSize: 18, fontWeight: FontWeight.w800)),
+                Text('of your first ${AppConfig.introOrderCount} orders',
+                    style: const TextStyle(color: Color(0xFFB9D6D3), fontSize: 12.5)),
               ]),
             ),
-          ),
-        ]),
-      ),
+          ]),
+        ),
       const SizedBox(height: 16),
       ListCard(children: [
         ListRow(
@@ -76,7 +79,7 @@ class AccountTab extends StatelessWidget {
           title: 'Saved addresses',
           subtitle: s.addresses.map((a) => a.labelText).toSet().join(', '),
           onTap: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => const AddressScreen())),
+              .push(MaterialPageRoute(builder: (_) => const SavedAddressesScreen())),
         ),
         ListRow(
           icon: Icons.account_balance_wallet_outlined,
@@ -106,6 +109,12 @@ class AccountTab extends StatelessWidget {
         style: OutlinedButton.styleFrom(
             foregroundColor: SdColors.danger, side: const BorderSide(color: SdColors.danger)),
         child: const Text('Log out'),
+      ),
+      const SizedBox(height: 4),
+      TextButton(
+        onPressed: () => confirmDeleteAccount(context),
+        style: TextButton.styleFrom(foregroundColor: SdColors.danger),
+        child: const Text('Delete account'),
       ),
     ]);
   }

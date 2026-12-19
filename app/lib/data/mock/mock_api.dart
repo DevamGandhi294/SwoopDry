@@ -36,6 +36,7 @@ class MockSwoopdryApi implements SwoopdryApi, DemoControls {
   final Map<String, Order> orders = {}; // id -> order
   final Map<String, String> orderOwner = {}; // order id -> customer phone
   final Map<String, VendorProfile> vendors = {}; // phone -> profile
+  final Map<String, List<VendorRate>> vendorRates = {}; // phone -> own rates
   final Map<String, List<DateTime>> _otpSent = {};
   final Map<String, int> _wrongTries = {};
   final Map<String, DateTime> _lockedUntil = {};
@@ -138,6 +139,25 @@ class MockSwoopdryApi implements SwoopdryApi, DemoControls {
     token = null;
   }
 
+  @override
+  Future<void> deleteAccount() async {
+    await _lag();
+    final u = _me;
+    final active = orders.values.where((o) =>
+        o.status.isActive &&
+        (orderOwner[o.id] == u.phone || o.laundryName == vendors[u.phone]?.shopName));
+    if (active.isNotEmpty) {
+      throw ApiException(
+          'You have ${active.length} order(s) in progress. You can delete your account once they are done.',
+          code: 'active_orders');
+    }
+    users.remove(u.phone);
+    addresses.remove(u.phone);
+    vendors.remove(u.phone);
+    vendorRates.remove(u.phone);
+    token = null;
+  }
+
   // -------------------------------------------------------------- customer
   @override
   Future<AppUser> updateProfile({
@@ -221,6 +241,12 @@ class MockSwoopdryApi implements SwoopdryApi, DemoControls {
   @override
   Future<Address> saveAddress(Address a) async {
     await _lag();
+    if ([a.building, a.area, a.city].any((x) => x.trim().isEmpty)) {
+      throw ApiException('Address line, area and city are needed', code: 'bad_address');
+    }
+    if (!RegExp(r'^[1-9]\d{5}$').hasMatch(a.pincode)) {
+      throw ApiException('Enter a 6-digit pin code', code: 'bad_pincode');
+    }
     final list = addresses.putIfAbsent(_me.phone, () => []);
     final saved = Address(
       id: a.id.isEmpty ? 'a_${_rnd.nextInt(1 << 30)}' : a.id,
@@ -239,6 +265,21 @@ class MockSwoopdryApi implements SwoopdryApi, DemoControls {
   }
 
   @override
+  Future<Address> updateAddress(Address a) async {
+    final list = addresses[_me.phone] ?? [];
+    if (!list.any((x) => x.id == a.id)) throw ApiException('Address not found');
+    return saveAddress(a);
+  }
+
+  @override
+  Future<void> deleteAddress(String id) async {
+    await _lag(0.4);
+    final list = addresses[_me.phone] ?? [];
+    if (!list.any((x) => x.id == id)) throw ApiException('Address not found');
+    list.removeWhere((x) => x.id == id);
+  }
+
+  @override
   Future<List<ItemType>> getPriceList() async {
     await _lag(0.3);
     return mockCatalog;
@@ -251,12 +292,13 @@ class MockSwoopdryApi implements SwoopdryApi, DemoControls {
   }
 
   @override
-  Future<ServiceStatus> getServiceStatus(String addressId) async {
+  Future<ServiceStatus> getServiceStatus(String? addressId) async {
     await _lag(0.3);
     final v = vendors[defaultVendorPhone];
     final now = DateTime.now();
+    if (v != null) _autoPunchOut(v.settings, now);
     final expressOn = v != null &&
-        v.settings.accepting &&
+        v.settings.online &&
         v.settings.express &&
         now.hour >= 8 &&
         now.hour < 19;
@@ -354,7 +396,8 @@ class MockSwoopdryApi implements SwoopdryApi, DemoControls {
       timestamps: {'paid': now},
       paymentMethod: result.method,
       customerName: u.name,
-      vendorPayout: (bill.total * 0.8).round(),
+      vendorPayout: vendorPayoutFor(
+          vendorRates[defaultVendorPhone] ?? defaultVendorRates(), r.counts),
     );
     orders[order.id] = order;
     orderOwner[order.id] = u.phone;
@@ -422,11 +465,18 @@ class MockSwoopdryApi implements SwoopdryApi, DemoControls {
   @override
   Future<VendorProfile> submitVendorApplication(VendorProfile p) async {
     await _lag();
+    if (p.lat == null || p.lng == null) {
+      throw ApiException('Set the shop location first', code: 'location_needed');
+    }
+    if (vendors[_me.phone]?.status == VendorStatus.approved) {
+      throw ApiException('Your laundry is already live. Contact support to change details.');
+    }
+    if (p.services.isEmpty) p.services = vendorServices.toSet();
     p
       ..status = VendorStatus.pending
       ..submittedAt = DateTime.now()
       ..rejectReason = null;
-    if (p.rateCard.isEmpty) p.rateCard = defaultRateCard;
+    vendorRates[_me.phone] ??= defaultVendorRates();
     vendors[_me.phone] = p;
     _me.name ??= p.ownerName;
     return p;
@@ -436,9 +486,142 @@ class MockSwoopdryApi implements SwoopdryApi, DemoControls {
   Future<VendorSettings> updateVendorSettings(VendorSettings s) async {
     await _lag(0.4);
     final v = vendors[_me.phone];
-    if (v == null) throw ApiException('Laundry not found');
+    if (v == null) throw ApiException('Vendor not found');
+    // Punch state and today's capacity have their own calls.
+    s
+      ..punchedIn = v.settings.punchedIn
+      ..punchedInAt = v.settings.punchedInAt
+      ..todayCapacity = v.settings.todayCapacity;
     v.settings = s;
     return s;
+  }
+
+  /// Backend job in production: punch out once a closing time has passed.
+  void _autoPunchOut(VendorSettings s, DateTime now) {
+    if (s.closedSincePunchIn(now)) {
+      s
+        ..punchedIn = false
+        ..punchedInAt = null;
+    }
+  }
+
+  @override
+  Future<VendorSettings> setPunchedIn(bool on) async {
+    await _lag(0.4);
+    final s = _myVendor.settings;
+    final now = DateTime.now();
+    final h = s.hoursOn(now);
+    if (on && (h == null || now.hour * 60 + now.minute >= h.closeMin)) {
+      throw ApiException(
+          "You're closed for today. Change your hours in Profile > Shop settings.",
+          code: 'closed_today');
+    }
+    s
+      ..punchedIn = on
+      ..punchedInAt = on ? DateTime.now() : null;
+    return s;
+  }
+
+  @override
+  Future<VendorSettings> setTodayCapacity(int pieces) async {
+    await _lag(0.4);
+    if (pieces < 0) throw ApiException('Capacity cannot be negative');
+    final s = _myVendor.settings;
+    s.todayCapacity = TodayCapacity(ymd(DateTime.now()), pieces);
+    return s;
+  }
+
+  bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  @override
+  Future<VendorStats> getVendorStats() async {
+    await _lag(0.3);
+    final v = _myVendor;
+    final now = DateTime.now();
+    _autoPunchOut(v.settings, now);
+    final mine = orders.values.where((o) => o.laundryName == v.shopName).toList();
+    // Completed = packed or later (the vendor's part is done).
+    final done = mine
+        .where((o) =>
+            o.status != OrderStatus.cancelled &&
+            o.status.index >= OrderStatus.packed.index)
+        .toList();
+    DateTime doneAt(Order o) =>
+        o.timestamps['packed'] ?? o.timestamps['delivered'] ?? o.createdAt;
+    final today = mine.where((o) =>
+        o.status != OrderStatus.cancelled && _sameDay(o.createdAt, now));
+    final active = mine.where((o) => o.status.isActive);
+    final load = {...today, ...active};
+    final h = v.settings.hoursOn(now);
+    return VendorStats(
+      completedToday: done.where((o) => _sameDay(doneAt(o), now)).length,
+      completedWeek: done
+          .where((o) => now.difference(doneAt(o)) < const Duration(days: 7))
+          .length,
+      completedTotal: done.length + 1240,
+      piecesToday: load.fold(0, (a, o) => a + o.pieces),
+      todayCapacity: v.settings.capacityOn(now),
+      expressToday: load.where((o) => o.speed == OrderSpeed.express).length,
+      expressLimit: v.settings.expressSlots,
+      punchedIn: v.settings.punchedIn,
+      openNow: v.settings.isOpenAt(now),
+      opensAt: h?.open,
+      closesAt: h?.close,
+    );
+  }
+
+  @override
+  Future<List<VendorRate>> getVendorRates() async {
+    await _lag(0.3);
+    _myVendor;
+    return [
+      for (final r in vendorRates[_me.phone] ??= defaultVendorRates())
+        VendorRate.fromJson({...r.toJson(), 'name': r.name, 'group': r.group, 'unit': r.unit}),
+    ];
+  }
+
+  @override
+  Future<List<VendorRate>> saveVendorRates(List<VendorRate> rates) async {
+    await _lag(0.5);
+    _myVendor;
+    if (rates.any((r) => r.rate <= 0)) {
+      throw ApiException('Every rate must be more than ₹0');
+    }
+    vendorRates[_me.phone] = rates;
+    return getVendorRates();
+  }
+
+  @override
+  Future<VendorProfile> saveVendorDetails(VendorProfile p) async {
+    final v = vendors[_me.phone];
+    if (v == null || v.status != VendorStatus.approved) {
+      return submitVendorApplication(p);
+    }
+    await _lag();
+    if (p.shopName.trim().isEmpty || p.ownerName.trim().isEmpty || p.address.trim().length < 9) {
+      throw ApiException('Shop name, owner and address are needed');
+    }
+    if (p.lat == null || p.lng == null) {
+      throw ApiException('Set the shop location first', code: 'location_needed');
+    }
+    final oldName = v.shopName;
+    for (final o in orders.values.where((o) => o.laundryName == oldName)) {
+      o.laundryName = p.shopName;
+    }
+    v
+      ..shopName = p.shopName
+      ..ownerName = p.ownerName
+      ..address = p.address
+      ..lat = p.lat
+      ..lng = p.lng
+      ..services = p.services.isEmpty ? vendorServices.toSet() : p.services
+      ..docs = p.docs
+      ..accountHolder = p.accountHolder
+      ..accountNumber = p.accountNumber
+      ..ifsc = p.ifsc
+      ..upiId = p.upiId;
+    return v;
   }
 
   VendorProfile get _myVendor {
@@ -472,9 +655,27 @@ class MockSwoopdryApi implements SwoopdryApi, DemoControls {
   }
 
   @override
-  Future<Order> acceptOrder(String id) async {
+  Future<List<Order>> getVendorOrderHistory() async {
+    await _lag(0.4);
+    final v = _myVendor;
+    DateTime at(Order o) =>
+        o.timestamps['delivered'] ?? o.timestamps['cancelled'] ?? o.createdAt;
+    return orders.values
+        .where((o) => o.laundryName == v.shopName && !o.status.isActive)
+        .toList()
+      ..sort((a, b) => at(b).compareTo(at(a)));
+  }
+
+  @override
+  Future<Order> acceptOrder(String id, {DateTime? readyBy}) async {
     await _lag();
     final o = await _vendorOrder(id);
+    if (readyBy != null && readyBy.isBefore(DateTime.now())) {
+      throw ApiException('Ready-by time must be later than now');
+    }
+    o.readyBy = o.speed == OrderSpeed.express ? null : readyBy;
+    // The vendor's ready-by becomes the promise the customer sees.
+    if (o.readyBy != null) o.promisedBy = o.readyBy!;
     o.status = OrderStatus.riderToPickup;
     o.rider ??= demoRider(o.speed == OrderSpeed.express ? 12 : 45);
     o.timestamps = {...o.timestamps, 'accepted': DateTime.now()};
@@ -522,6 +723,20 @@ class MockSwoopdryApi implements SwoopdryApi, DemoControls {
     final o = await _vendorOrder(id);
     o.flags = [...o.flags, flag];
     return o;
+  }
+
+  @override
+  Future<void> reportVendorIssue(String orderId,
+      {required String type,
+      required String description,
+      required List<PhotoRef> photos}) async {
+    await _lag();
+    if (!vendorIssueTypes.contains(type)) throw ApiException('Pick an issue type');
+    if (description.trim().length < 5) {
+      throw ApiException('Tell us a little more about the issue');
+    }
+    final o = await _vendorOrder(orderId);
+    o.vendorIssue = type;
   }
 
   @override

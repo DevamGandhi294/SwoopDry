@@ -1,19 +1,28 @@
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../models/photo.dart';
+import '../../data/location.dart';
+import '../../data/osm.dart';
 import '../../models/vendor.dart';
 import '../../state/session.dart';
 import '../../theme/colors.dart';
 import '../../widgets/common.dart';
-import '../../widgets/photos.dart';
-import 'settings_form.dart';
+import '../../widgets/pin_map.dart';
+import 'hours_editor.dart';
 
-/// V1–V2 (+ capacity step) · Partner sign-up in 3 steps.
-/// Also used for "Edit my details" / "Fix and resubmit" ([existing]).
+/// Vendor sign-up: one short page. Only what's needed to start: laundry
+/// name, owner name, shop address, the shop's GPS location (the centre of
+/// the service radius) and weekly opening hours. Documents and bank details are added later from
+/// Profile; the Swoopdry team approves the laundry by hand.
+/// Also used for "Edit my details" ([existing]).
 class VendorSignupScreen extends StatefulWidget {
   const VendorSignupScreen({super.key, this.existing});
   final VendorProfile? existing;
+
+  /// New sign-up starts GPS on open. Off in screenshots/tests (no GPS there).
+  static bool autoLocate = true;
 
   @override
   State<VendorSignupScreen> createState() => _VendorSignupScreenState();
@@ -22,75 +31,109 @@ class VendorSignupScreen extends StatefulWidget {
 class _VendorSignupScreenState extends State<VendorSignupScreen> {
   late final Session _s = context.read<Session>();
   late final VendorProfile? _e = widget.existing;
-  int _step = 0;
   late final _shop = TextEditingController(text: _e?.shopName);
   late final _owner = TextEditingController(text: _e?.ownerName ?? _s.user?.name);
   late final _address = TextEditingController(text: _e?.address);
   late final Set<String> _services = {...?_e?.services};
-  bool _pinSet = false;
-  late final VendorDocs _docs = _e?.docs ?? VendorDocs();
-  late final _holder = TextEditingController(text: _e?.accountHolder);
-  late final _acct = TextEditingController(text: _e?.accountNumber);
-  late final _ifsc = TextEditingController(text: _e?.ifsc);
-  late final _upi = TextEditingController(text: _e?.upiId);
-  late final VendorSettings _settings = _e?.settings ?? VendorSettings();
+  late final VendorSettings _settings = _e?.settings.copy() ?? VendorSettings();
+  late double? _lat = _e?.lat;
+  late double? _lng = _e?.lng;
+  final _map = MapController();
+  LatLng? _live;
+  double? _accuracyM;
+  bool _locating = false;
+  bool _lookingUp = false;
+  String? _detected;
 
-  static final _ifscRe = RegExp(r'^[A-Z]{4}0[A-Z0-9]{6}$');
-  static final _upiRe = RegExp(r'^[\w.\-]{2,}@[a-zA-Z]{2,}$');
+  /// Once the owner edits the address box we stop overwriting it.
+  bool _addressTyped = false;
 
   @override
   void initState() {
     super.initState();
-    _pinSet = _e?.lat != null;
-    for (final c in [_shop, _owner, _address, _holder, _acct, _ifsc, _upi]) {
+    for (final c in [_shop, _owner, _address]) {
       c.addListener(() => setState(() {}));
     }
+    // New sign-up: go straight to the phone's location.
+    if (_e == null && VendorSignupScreen.autoLocate) WidgetsBinding.instance.addPostFrameCallback((_) => _locate());
   }
 
-  bool get _step1Ok =>
+  @override
+  void dispose() {
+    for (final c in [_shop, _owner, _address]) {
+      c.dispose();
+    }
+    _map.dispose();
+    super.dispose();
+  }
+
+  bool get _ok =>
+      _settings.hours.values.any((h) => h != null) &&
       _shop.text.trim().isNotEmpty &&
       _owner.text.trim().isNotEmpty &&
       _address.text.trim().length > 8 &&
-      _pinSet &&
-      _services.isNotEmpty;
+      _lat != null;
 
-  bool get _bankOk {
-    final bank = _holder.text.trim().isNotEmpty &&
-        _acct.text.trim().length >= 9 &&
-        _ifscRe.hasMatch(_ifsc.text.trim().toUpperCase());
-    return bank || _upiRe.hasMatch(_upi.text.trim());
+  /// Live GPS (high accuracy), then moves the map and the pin there.
+  Future<void> _locate() async {
+    setState(() => _locating = true);
+    try {
+      final p = await currentPosition();
+      if (!mounted) return;
+      final here = LatLng(p.latitude, p.longitude);
+      setState(() {
+        _live = here;
+        _accuracyM = p.accuracy;
+      });
+      _map.move(here, 18);
+      await _pinMoved(here);
+    } catch (e) {
+      if (mounted) showError(context, e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
   }
 
-  bool get _step2Ok => _docs.requiredDone && _bankOk;
+  /// Pin moved (GPS or the owner dragged the map): save it and read the
+  /// real address there from OpenStreetMap.
+  Future<void> _pinMoved(LatLng p) async {
+    setState(() {
+      _lat = p.latitude;
+      _lng = p.longitude;
+      _lookingUp = true;
+    });
+    try {
+      final a = await OsmGeocoder.instance.reverse(p.latitude, p.longitude);
+      if (!mounted || _lat != p.latitude) return;
+      setState(() => _detected = a.full.isEmpty ? a.display : a.full);
+      if (!_addressTyped || _address.text.trim().isEmpty) {
+        _address.text = _detected!;
+        _addressTyped = false;
+      }
+    } catch (e) {
+      if (mounted) setState(() => _detected = null);
+    } finally {
+      if (mounted) setState(() => _lookingUp = false);
+    }
+  }
 
   Future<void> _submit() async {
-    final api = _s.api;
-    Future<void> up(PhotoRef? Function() get, void Function(PhotoRef) set, String purpose) async {
-      final p = get();
-      if (p != null && p.url == null) set(await api.uploadPhoto(p, purpose: purpose));
-    }
-
-    await up(() => _docs.shopPhoto, (p) => _docs.shopPhoto = p, 'vendor_shop');
-    await up(() => _docs.machinesPhoto, (p) => _docs.machinesPhoto = p, 'vendor_machines');
-    await up(() => _docs.ownerId, (p) => _docs.ownerId = p, 'vendor_owner_id');
-    await up(() => _docs.licence, (p) => _docs.licence = p, 'vendor_licence');
-    await up(() => _docs.gst, (p) => _docs.gst = p, 'vendor_gst');
-
-    final v = await api.submitVendorApplication(VendorProfile(
+    final e = _e;
+    final v = await _s.api.saveVendorDetails(VendorProfile(
       shopName: _shop.text.trim(),
       ownerName: _owner.text.trim(),
       address: _address.text.trim(),
-      // TODO(device): real pin from the map (geolocator / Google Maps).
-      lat: 19.1197,
-      lng: 72.9050,
-      services: _services,
-      status: VendorStatus.pending,
+      lat: _lat,
+      lng: _lng,
+      // None picked = offers everything; can be changed in Settings later.
+      services: _services.isEmpty ? vendorServices.toSet() : _services,
+      status: e?.status ?? VendorStatus.pending,
       settings: _settings,
-      docs: _docs,
-      accountHolder: _holder.text.trim(),
-      accountNumber: _acct.text.trim(),
-      ifsc: _ifsc.text.trim().toUpperCase(),
-      upiId: _upi.text.trim(),
+      docs: e?.docs,
+      accountHolder: e?.accountHolder,
+      accountNumber: e?.accountNumber,
+      ifsc: e?.ifsc,
+      upiId: e?.upiId,
     ));
     if (!mounted) return;
     if (widget.existing != null) Navigator.pop(context);
@@ -99,66 +142,30 @@ class _VendorSignupScreenState extends State<VendorSignupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final titles = ['Your laundry', 'Documents & bank', 'Capacity & hours'];
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Partner sign-up'),
-        leading: _step > 0
-            ? IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => setState(() => _step--))
-            : (widget.existing != null ? null : const SizedBox()),
+        title: Text(widget.existing == null ? 'Register as a vendor' : 'Shop details'),
         actions: [
-          if (widget.existing == null && _step == 0)
+          if (widget.existing == null)
             TextButton(onPressed: _s.logout, child: const Text('Log out')),
         ],
       ),
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: [
-        Overline('Step ${_step + 1} of 3 · ${titles[_step]}', color: SdColors.teal),
-        const SizedBox(height: 10),
-        Row(children: [
-          for (var i = 0; i < 3; i++) ...[
-            if (i > 0) const SizedBox(width: 5),
-            Expanded(
-              child: Container(
-                height: 4,
-                decoration: BoxDecoration(
-                  color: i <= _step ? SdColors.teal : SdColors.border,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-            ),
-          ],
-        ]),
-        const SizedBox(height: 8),
-        if (_step == 0) ..._laundry(),
-        if (_step == 1) ..._documents(),
-        if (_step == 2) ...[
-          const SizedBox(height: 12),
-          const Text('The system only sends orders inside your radius, hours and capacity. '
-              'You can change this any time in Settings.',
-              style: TextStyle(color: SdColors.muted, height: 1.4)),
-          const SizedBox(height: 14),
-          VendorSettingsForm(s: _settings, onChanged: () => setState(() {})),
-          const SizedBox(height: 12),
-          const Text('Your per-piece rates are agreed with the Swoopdry team during the shop visit.',
-              style: TextStyle(color: SdColors.muted, fontSize: 13)),
+        if (widget.existing == null)
+          const Text(
+            'Takes a minute. No documents needed to start: our team calls you and '
+            'visits the shop before you go live.',
+            style: TextStyle(color: SdColors.muted, height: 1.4),
+          ),
+        if (widget.existing != null && _s.user != null) ...[
+          const FieldLabel('Mobile number'),
+          TextField(
+            enabled: false,
+            controller: TextEditingController(text: '+91 ${_s.user!.phone}'),
+            decoration: const InputDecoration(helperText: "Your login number can't be changed."),
+          ),
         ],
-      ]),
-      bottomNavigationBar: BottomActions(children: [
-        if (_step == 0)
-          FilledButton(
-              onPressed: _step1Ok ? () => setState(() => _step = 1) : null,
-              child: const Text('Next: documents')),
-        if (_step == 1)
-          FilledButton(
-              onPressed: _step2Ok ? () => setState(() => _step = 2) : null,
-              child: const Text('Next: capacity & hours')),
-        if (_step == 2) BusyButton(label: 'Submit for review', onPressed: _submit),
-      ]),
-    );
-  }
-
-  List<Widget> _laundry() => [
-        const FieldLabel('Laundry / shop name'),
+        const FieldLabel('Shop name'),
         TextField(
             controller: _shop,
             textCapitalization: TextCapitalization.words,
@@ -168,92 +175,76 @@ class _VendorSignupScreenState extends State<VendorSignupScreen> {
             controller: _owner,
             textCapitalization: TextCapitalization.words,
             decoration: const InputDecoration(hintText: 'Full name')),
-        const FieldLabel('Shop address'),
+        const SectionTitle('Shop location'),
+        PinMap(
+          controller: _map,
+          initial: _lat == null ? const LatLng(22.5, 79.0) : LatLng(_lat!, _lng!),
+          initialZoom: _lat == null ? 4.5 : 17,
+          live: _live,
+          onPinMoved: _pinMoved,
+          overlay: Positioned(
+            right: 10,
+            bottom: 26,
+            child: FilledButton.icon(
+              onPressed: _locating ? null : _locate,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 40),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                backgroundColor: Colors.white,
+                foregroundColor: SdColors.teal,
+                disabledBackgroundColor: Colors.white,
+              ),
+              icon: _locating
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.my_location, size: 18),
+              label: const Text('My location'),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          _lat == null
+              ? 'Stand in the shop and tap "My location", then drag the map so the pin is on your shop.'
+              : 'Drag the map to put the pin exactly on your shop. Orders come from around this point.'
+                  '${_accuracyM == null ? '' : ' GPS accuracy ±${_accuracyM!.round()} m.'}',
+          style: const TextStyle(color: SdColors.muted, fontSize: 12.5),
+        ),
+        const FieldLabel('Full shop address'),
+        if (_lookingUp)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 6),
+            child: Text('Reading the address at the pin…', style: TextStyle(color: SdColors.muted, fontSize: 12.5)),
+          ),
         TextField(
             controller: _address,
-            maxLines: 2,
-            decoration: const InputDecoration(hintText: 'Shop no., building, area, pincode')),
-        const SizedBox(height: 10),
-        SdCard(
-          onTap: () => setState(() => _pinSet = true),
-          child: Row(children: [
-            IconTile(_pinSet ? Icons.check : Icons.push_pin_outlined,
-                bg: _pinSet ? SdColors.limeSoft : SdColors.aquaSoft),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(
-                  _pinSet ? 'Pin set at your shop' : 'Adjust pin on the map',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                const Text('The pin is the centre of your service radius',
-                    style: TextStyle(color: SdColors.muted, fontSize: 12)),
-              ]),
-            ),
-          ]),
-        ),
-        const FieldLabel('Services you offer'),
+            onChanged: (_) => _addressTyped = true,
+            maxLines: 3,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              hintText: 'Shop no., building, street, area, city, pin code',
+              helperText: _detected == null ? null : 'Filled from the map. Add your shop number if missing.',
+            )),
+        if (_e?.status != VendorStatus.approved) ...[
+          const SectionTitle('Opening hours'),
+          const Text('Set your usual hours. You punch in and out each day; we remind you at opening time.',
+              style: TextStyle(color: SdColors.muted, fontSize: 12.5)),
+          const SizedBox(height: 8),
+          HoursEditor(hours: _settings.hours, onChanged: () => setState(() {})),
+        ],
+        const FieldLabel('Services you offer (optional)'),
         PillChoice<String>(
           options: vendorServices,
           isSelected: _services.contains,
           onTap: (v) => setState(() => _services.contains(v) ? _services.remove(v) : _services.add(v)),
           label: (v) => v,
         ),
-      ];
-
-  List<Widget> _documents() => [
-        const SizedBox(height: 12),
-        ListCard(children: [
-          DocRow(
-              title: 'Shop photo (outside)',
-              hint: 'Name board visible',
-              photo: _docs.shopPhoto,
-              onChanged: (p) => setState(() => _docs.shopPhoto = p)),
-          DocRow(
-              title: 'Machines photo',
-              hint: 'Washers, dryers, iron tables',
-              photo: _docs.machinesPhoto,
-              onChanged: (p) => setState(() => _docs.machinesPhoto = p)),
-          DocRow(
-              title: 'Owner ID',
-              hint: 'Aadhaar or PAN',
-              photo: _docs.ownerId,
-              onChanged: (p) => setState(() => _docs.ownerId = p)),
-          DocRow(
-              title: 'Shop licence / Udyam',
-              hint: 'Shop & Establishment or Udyam',
-              photo: _docs.licence,
-              onChanged: (p) => setState(() => _docs.licence = p)),
-          DocRow(
-              title: 'GST certificate',
-              hint: 'Optional if not registered',
-              photo: _docs.gst,
-              onChanged: (p) => setState(() => _docs.gst = p)),
-        ]),
-        const SizedBox(height: 6),
-        const Text('Files are stored privately. Only the Swoopdry team can see them.',
-            style: TextStyle(color: SdColors.muted, fontSize: 12.5)),
-        const SectionTitle('Payout account'),
-        TextField(controller: _holder, decoration: const InputDecoration(hintText: 'Account holder name')),
-        const SizedBox(height: 10),
-        TextField(
-            controller: _acct,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(hintText: 'Account number')),
-        const SizedBox(height: 10),
-        TextField(
-            controller: _ifsc,
-            textCapitalization: TextCapitalization.characters,
-            decoration: InputDecoration(
-              hintText: 'IFSC',
-              errorText: _ifsc.text.isEmpty || _ifscRe.hasMatch(_ifsc.text.trim().toUpperCase())
-                  ? null
-                  : 'IFSC looks like HDFC0001234',
-            )),
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 10),
-          child: Center(child: Text('or', style: TextStyle(color: SdColors.muted))),
+      ]),
+      bottomNavigationBar: BottomActions(children: [
+        BusyButton(
+          label: widget.existing == null ? 'Register as vendor' : 'Save',
+          onPressed: _ok ? _submit : null,
         ),
-        TextField(controller: _upi, decoration: const InputDecoration(hintText: 'UPI ID for payouts')),
-      ];
+      ]),
+    );
+  }
 }

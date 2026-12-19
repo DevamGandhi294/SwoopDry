@@ -79,8 +79,11 @@ class OrderCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Text(o.id,
+          Text(o.trackingId,
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+          const SizedBox(width: 6),
+          const Text('Tracking ID',
+              style: TextStyle(color: SdColors.faint, fontSize: 11.5)),
           const Spacer(),
           orderStatusBadge(o),
         ]),

@@ -35,11 +35,17 @@ import 'package:swoopdry/screens/vendor/pending_screen.dart';
 import 'package:swoopdry/screens/vendor/process_screen.dart';
 import 'package:swoopdry/screens/vendor/profile_tab.dart';
 import 'package:swoopdry/screens/vendor/receive_screen.dart';
-import 'package:swoopdry/screens/vendor/settings_tab.dart';
+import 'package:swoopdry/screens/customer/saved_addresses_screen.dart';
+import 'package:swoopdry/screens/vendor/rates_screen.dart';
+import 'package:swoopdry/screens/vendor/settings_screen.dart';
+import 'package:swoopdry/screens/vendor/vendor_home_tab.dart';
+import 'package:swoopdry/screens/vendor/vendor_order_detail_screen.dart';
+import 'package:swoopdry/screens/vendor/vendor_orders_tab.dart';
 import 'package:swoopdry/screens/vendor/signup_screen.dart';
 import 'package:swoopdry/screens/vendor/vendor_shell.dart';
 import 'package:swoopdry/state/booking_draft.dart';
 import 'package:swoopdry/state/session.dart';
+import 'package:swoopdry/widgets/pin_map.dart';
 import 'package:swoopdry/theme/theme.dart';
 
 Future<void> _loadFont(String family, List<String> files) async {
@@ -73,6 +79,9 @@ Future<void> _shot(WidgetTester t, String name, Session s, Widget page) async {
 void main() {
   final flutterRoot = Platform.environment['FLUTTER_ROOT'] ?? '/opt/flutter';
   setUpAll(() async {
+    Session.splashMin = Duration.zero;
+    PinMap.showTiles = false;
+    VendorSignupScreen.autoLocate = false;
     await _loadFont('Manrope', [for (final w in [400, 500, 600, 700, 800]) 'assets/fonts/Manrope-$w.ttf']);
     await _loadFont('MaterialIcons', ['$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']);
   });
@@ -87,6 +96,17 @@ void main() {
     final s = await _session(t, null);
     await _shot(t, '01-splash', s, const SplashScreen());
     await _shot(t, '02-phone', s, const PhoneScreen());
+    await t.pumpWidget(ChangeNotifierProvider.value(
+        value: s,
+        child: MaterialApp(theme: buildTheme(), debugShowCheckedModeBanner: false, home: const PhoneScreen())));
+    await t.pump(const Duration(milliseconds: 300));
+    await t.ensureVisible(find.text('Run a laundry? Vendor sign-in'));
+    await t.tap(find.text('Run a laundry? Vendor sign-in'));
+    await t.pump(const Duration(milliseconds: 300));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/02c-partner-login.png'));
+    s.continueAsGuest();
+    await _shot(t, '07a-home-guest', s, const CustomerShell());
+    await _shot(t, '02b-login-to-book', s, const PhoneScreen(checkout: true));
     await _shot(t, '03-otp', s, const OtpScreen(phone: '9820012345', whatsappUpdates: true));
     await _shot(t, '04-role', s, const RoleScreen());
   });
@@ -110,6 +130,19 @@ void main() {
       await t.pump(const Duration(milliseconds: 200));
     }
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/06b-not-serviceable.png'));
+
+    // 06c: a served place shows the 4-field address form.
+    await t.pumpWidget(ChangeNotifierProvider.value(
+        value: s, child: MaterialApp(theme: buildTheme(), debugShowCheckedModeBanner: false, home: const AddressScreen())));
+    await t.enterText(find.byType(TextField).first, 'powai');
+    for (var i = 0; i < 10; i++) {
+      await t.pump(const Duration(milliseconds: 200));
+    }
+    await t.tap(find.textContaining('Powai').last);
+    for (var i = 0; i < 10; i++) {
+      await t.pump(const Duration(milliseconds: 200));
+    }
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/06c-address-form.png'));
 
     await _shot(t, '07-home', s, const CustomerShell());
 
@@ -143,6 +176,8 @@ void main() {
     await _shot(t, '16-orders', s, const Scaffold(body: SafeArea(child: OrdersTab())));
     await _shot(t, '17-order-detail', s, const OrderDetailScreen(orderId: 'SD-24533'));
     await _shot(t, '18-account', s, const Scaffold(body: SafeArea(child: AccountTab())));
+    await _shot(t, '18b-saved-addresses', s, const SavedAddressesScreen());
+    await _shot(t, '18c-edit-address', s, AddressScreen(existing: s.addresses.first));
   });
 
   testWidgets('laundry', (t) async {
@@ -152,13 +187,22 @@ void main() {
 
     final s = await _session(t, '9930055210');
     final api = s.api as MockSwoopdryApi;
-    await _shot(t, 'V5-inbox', s, const VendorShell());
+    await _shot(t, 'V5-home', s, const VendorShell());
+    await _shot(t, 'V5b-orders', s, const Scaffold(body: SafeArea(child: VendorOrdersTab())));
+    await _shot(t, 'V5c-history', s, const Scaffold(body: SafeArea(child: VendorOrdersTab(initialTab: 3))));
+    final past = (s.api as MockSwoopdryApi).orders['SD-24780']!;
+    await _shot(t, 'V5d-history-detail', s, VendorOrderDetailScreen(order: past));
+    await _shot(t, 'V5e-vendor-report', s, ReportScreen(order: past, vendor: true));
     await t.runAsync(() => api.verifyOtp('9930055210', api.demoOtp));
     final order = await t.runAsync(() => api.getOrder('SD-24817'));
     await _shot(t, 'V6-receive', s, ReceiveScreen(order: order!));
     await _shot(t, 'V7-process', s, const ProcessScreen(orderId: 'SD-24801'));
     await _shot(t, 'V8-earnings', s, const Scaffold(body: SafeArea(child: EarningsTab())));
-    await _shot(t, 'V4-settings', s, const Scaffold(body: SafeArea(child: SettingsTab())));
+    await _shot(t, 'V4-settings', s, const SettingsScreen());
+    await _shot(t, 'V4b-rates', s, const RatesScreen());
+    s.vendor!.settings.punchedIn = false;
+    await _shot(t, 'V5f-home-offline', s, const Scaffold(body: SafeArea(child: VendorHomeTab())));
+    await _shot(t, 'V9b-shop-details', s, VendorSignupScreen(existing: s.vendor));
     await _shot(t, 'V9-profile', s, const Scaffold(body: SafeArea(child: ProfileTab())));
     s.vendor!.status = VendorStatus.pending;
     s.vendor!.submittedAt = DateTime(2026, 12, 17, 18, 20);

@@ -5,6 +5,7 @@ import '../../models/order.dart';
 import '../../state/session.dart';
 import '../../theme/colors.dart';
 import '../../widgets/common.dart';
+import '../../widgets/login_prompt.dart';
 import '../../widgets/order_widgets.dart';
 import '../booking/booking_flow.dart';
 import 'order_detail_screen.dart';
@@ -31,8 +32,17 @@ class _OrdersTabState extends State<OrdersTab> {
 
   @override
   Widget build(BuildContext context) {
-    final api = context.read<Session>().api;
+    final s = context.watch<Session>();
+    final api = s.api;
+    if (s.user == null) {
+      return const LoginPrompt(
+        icon: Icons.receipt_long_outlined,
+        title: 'Your orders show here',
+        body: 'Log in with your WhatsApp number to see and track your orders.',
+      );
+    }
     return FutureView<List<Order>>(
+      key: ValueKey(s.user!.id),
       load: api.getMyOrders,
       builder: (context, orders, reload) {
         final list = orders.where(_match).toList();

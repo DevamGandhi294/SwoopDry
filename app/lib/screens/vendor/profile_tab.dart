@@ -1,48 +1,33 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../config/app_config.dart';
+import '../../models/vendor.dart';
 import '../../state/session.dart';
 import '../../theme/colors.dart';
 import '../../widgets/common.dart';
 import '../../widgets/format.dart';
+import '../../widgets/delete_account.dart';
+import 'docs_screen.dart';
+import 'rates_screen.dart';
+import 'settings_screen.dart';
 import 'signup_screen.dart';
 
-/// V9 · Laundry profile.
+/// V9 · Vendor profile, with settings and rates inside.
 class ProfileTab extends StatelessWidget {
   const ProfileTab({super.key});
 
-  Future<void> _addStaff(BuildContext context, Session s) async {
-    final ctrl = TextEditingController();
-    final phone = await showDialog<String>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Add staff number'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Staff sign in with a WhatsApp code and see only Orders.'),
-          const SizedBox(height: 12),
-          TextField(
-            controller: ctrl,
-            keyboardType: TextInputType.phone,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
-            decoration: const InputDecoration(prefixText: '+91 ', hintText: '98765 00000'),
-          ),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(c, ctrl.text), child: const Text('Add')),
-        ],
-      ),
-    );
-    if (phone == null || !RegExp(r'^[6-9]\d{9}$').hasMatch(phone)) return;
-    try {
-      final list = await s.api.addStaffPhone(phone);
-      s.vendor!.staffPhones = list;
-      s.setVendor(s.vendor!);
-    } catch (e) {
-      if (context.mounted) showError(context, e);
-    }
+  // Staff logins: not needed for now (Devv, 2026-12-19). API addStaffPhone stays.
+
+  static Future<void> _push(BuildContext context, Widget page) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+
+  static String _hoursSummary(VendorSettings s) {
+    final open = s.hours.entries.where((e) => e.value != null).toList();
+    if (open.isEmpty) return 'Closed all week';
+    final same = open.every((e) => e.value!.open == open.first.value!.open && e.value!.close == open.first.value!.close);
+    final days = open.length == 7 ? 'Every day' : open.map((e) => weekdayShort[e.key - 1]).join(', ');
+    return same ? '$days · ${open.first.value!.text}' : '$days · hours vary';
   }
 
   @override
@@ -69,7 +54,7 @@ class ProfileTab extends StatelessWidget {
                 style: const TextStyle(color: SdColors.muted, fontSize: 13)),
             const SizedBox(height: 6),
             Row(children: [
-              Badge2('Verified partner'),
+              Badge2('Verified vendor'),
               const SizedBox(width: 8),
               const Icon(Icons.star_rounded, size: 18, color: Color(0xFFF2B01E)),
               Text(' ${v.rating.toStringAsFixed(1)} · ${v.ratingCount} ratings',
@@ -86,23 +71,41 @@ class ProfileTab extends StatelessWidget {
         const SizedBox(width: 10),
         stat('${v.reworkPct}%', 'Rework'),
       ]),
-      const SizedBox(height: 16),
+      const SectionTitle('Settings'),
+      ListCard(children: [
+        ListRow(
+          icon: Icons.tune,
+          title: 'Shop settings',
+          subtitle:
+              'Auto-accept ${v.settings.autoAccept ? 'on' : 'off'} · ${v.settings.capacityPieces} pcs/day · Express ${v.settings.express ? '${v.settings.expressSlots}/day' : 'off'}',
+          onTap: () => _push(context, const SettingsScreen()),
+        ),
+        ListRow(
+          icon: Icons.schedule,
+          title: 'Opening hours',
+          subtitle: _hoursSummary(v.settings),
+          onTap: () => _push(context, const SettingsScreen()),
+        ),
+        ListRow(
+          icon: Icons.currency_rupee,
+          title: 'My rates',
+          subtitle: 'Your per-piece rates. Customers never see them.',
+          onTap: () => _push(context, const RatesScreen()),
+        ),
+      ]),
+      const SectionTitle('Shop'),
       ListCard(children: [
         ListRow(
           icon: Icons.storefront_outlined,
           title: 'Shop details',
-          subtitle: 'Address, services, photos',
-          onTap: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => VendorSignupScreen(existing: v))),
+          subtitle: v.address,
+          onTap: () => _push(context, VendorSignupScreen(existing: v)),
         ),
-        const ListRow(icon: Icons.description_outlined, title: 'Documents', subtitle: 'All approved'),
-        ListRow(icon: Icons.account_balance_outlined, title: 'Bank & payouts', subtitle: v.payoutText),
         ListRow(
-          icon: Icons.group_outlined,
-          title: 'Staff logins',
-          subtitle: '${v.staffPhones.length} staff numbers can receive orders',
-          trailing: const Icon(Icons.add, color: SdColors.teal),
-          onTap: () => _addStaff(context, s),
+          icon: Icons.description_outlined,
+          title: 'Documents & bank',
+          subtitle: 'Payout: ${v.payoutText}',
+          onTap: () => _push(context, VendorDocsScreen(vendor: v)),
         ),
         ListRow(
           icon: Icons.support_agent,
@@ -117,6 +120,12 @@ class ProfileTab extends StatelessWidget {
         style: OutlinedButton.styleFrom(
             foregroundColor: SdColors.danger, side: const BorderSide(color: SdColors.danger)),
         child: const Text('Log out'),
+      ),
+      const SizedBox(height: 4),
+      TextButton(
+        onPressed: () => confirmDeleteAccount(context),
+        style: TextButton.styleFrom(foregroundColor: SdColors.danger),
+        child: const Text('Delete account'),
       ),
     ]);
   }
