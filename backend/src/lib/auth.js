@@ -34,13 +34,27 @@ export function requireRole(role) {
   };
 }
 
-/// /v1/admin/* until the admin panel has its own login.
-export function requireAdmin(req, _res, next) {
+/// /v1/admin/*: an admin session (username + password login) or the
+/// ADMIN_TOKEN from .env (backup, for scripts and first setup).
+export async function requireAdmin(req, _res, next) {
   const token = bearer(req);
+  if (!token) throw unauthorized('Admin sign-in required');
   const want = config.adminToken;
-  if (!want || !token) throw unauthorized('Admin token required');
-  const a = Buffer.from(sha256(token));
-  const b = Buffer.from(sha256(want));
-  if (!crypto.timingSafeEqual(a, b)) throw unauthorized('Admin token required');
+  if (want) {
+    const a = Buffer.from(sha256(token));
+    const b = Buffer.from(sha256(want));
+    if (crypto.timingSafeEqual(a, b)) {
+      req.admin = { id: null, username: 'token' };
+      return next();
+    }
+  }
+  const s = await one(
+    `SELECT a.id, a.username FROM admin_sessions s JOIN admin_users a ON a.id = s.admin_id
+     WHERE s.token_hash = $1 AND s.expires_at > now()`,
+    [sha256(token)],
+  );
+  if (!s) throw unauthorized('Admin sign-in required');
+  req.admin = s;
+  req.adminTokenHash = sha256(token);
   next();
 }

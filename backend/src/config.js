@@ -27,7 +27,7 @@ export const config = {
   uploadDir: env.UPLOAD_DIR || './data/uploads',
   maxUploadMb: int(env.MAX_UPLOAD_MB, 8),
 
-  /// Bearer token for /v1/admin/* until the admin panel has its own login.
+  /// Backup bearer token for /v1/admin/* (people use username + password logins).
   adminToken: env.ADMIN_TOKEN || '',
 
   sessionDays: int(env.SESSION_DAYS, 90),

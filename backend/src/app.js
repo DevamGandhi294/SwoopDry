@@ -4,6 +4,7 @@ import { pool } from './db.js';
 import { requireAdmin, requireRole, requireUser } from './lib/auth.js';
 import { errorHandler, notFound } from './lib/errors.js';
 import { adminRoutes } from './routes/admin.js';
+import { adminAuthRoutes } from './routes/adminAuth.js';
 import { authRoutes } from './routes/auth.js';
 import { catalogRoutes } from './routes/catalog.js';
 import { meRoutes } from './routes/me.js';
@@ -51,6 +52,7 @@ export function createApp() {
   v1.use('/uploads', requireUser, uploadRoutes);
   v1.use('/orders', requireUser, requireRole('customer'), orderRoutes);
   v1.use('/vendor', requireUser, requireRole('laundry'), vendorRoutes);
+  v1.use('/admin/auth', adminAuthRoutes);
   v1.use('/admin', requireAdmin, adminRoutes);
   app.use('/v1', v1);
 
