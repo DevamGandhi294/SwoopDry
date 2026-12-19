@@ -113,6 +113,7 @@ export function orderJson(o, view = 'customer') {
   }
   if (view === 'admin') {
     out.customerId = o.customer_id;
+    out.customerPhone = d.customerPhone ?? null;
     out.vendorId = o.vendor_id;
     out.needsAttention = d.needsAttention ?? null;
     out.ratingDetail = d.rating ?? null;

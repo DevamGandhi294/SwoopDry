@@ -437,6 +437,16 @@ test('round 3: rates, punch, capacity, readyBy, history, tickets, stats', async 
   await call('POST', `/v1/vendor/orders/${o1.id}/tickets`, { token: ctx.ven, body: { type: 'Clothes missing', description: '1 shirt short', photos: [] } });
   await call('POST', `/v1/vendor/orders/${o1.id}/tickets`, { token: ctx.ven, body: { type: 'Bad', description: 'x' }, expect: 400 });
 
+  // Admin sees the ticket and the customer's phone, and can close the ticket.
+  const tks = await call('GET', '/v1/admin/tickets', { token: admin });
+  const tk = tks.find((t) => t.order_id === o1.id && t.source === 'vendor');
+  assert.equal(tk.status, 'open');
+  const closed = await call('POST', `/v1/admin/tickets/${tk.id}/status`, { token: admin, body: { status: 'resolved' } });
+  assert.equal(closed.status, 'resolved');
+  await call('POST', `/v1/admin/tickets/${tk.id}/status`, { token: admin, body: { status: 'nope' }, expect: 400 });
+  await call('POST', '/v1/admin/tickets/999999/status', { token: admin, body: { status: 'open' }, expect: 404 });
+  assert.match((await call('GET', `/v1/admin/orders/${o1.id}`, { token: admin })).order.customerPhone, /\d{10}/);
+
   // Capacity: today's override below what's already taken blocks new orders.
   const stats = await call('GET', '/v1/vendor/stats', { token: ctx.ven });
   assert.equal(stats.punchedIn, true);

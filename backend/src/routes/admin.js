@@ -16,7 +16,7 @@ import {
 } from '../services/orders.js';
 import { DEFAULT_SETTINGS, getAllSettings, getCatalog, patchSetting } from '../settings.js';
 
-/// Stop-gap admin API (Bearer ADMIN_TOKEN) until the admin panel exists.
+/// Admin API (Bearer ADMIN_TOKEN), used by the admin panel at admin.swoopdry.in.
 export const adminRoutes = Router();
 
 // ------------------------------------------------------------------ laundries
@@ -186,6 +186,15 @@ adminRoutes.get('/waitlist', async (_req, res) => {
 
 adminRoutes.get('/tickets', async (_req, res) => {
   res.json(await many(`SELECT * FROM tickets ORDER BY created_at DESC LIMIT 200`));
+});
+
+// POST /v1/admin/tickets/:id/status { status: open|resolved }
+adminRoutes.post('/tickets/:id/status', async (req, res) => {
+  const status = v.oneOf(req.body?.status, 'status', ['open', 'resolved']);
+  if (!/^\d{1,12}$/.test(req.params.id)) throw notFound('Ticket not found');
+  const t = await one('UPDATE tickets SET status = $2 WHERE id = $1 RETURNING *', [req.params.id, status]);
+  if (!t) throw notFound('Ticket not found');
+  res.json(t);
 });
 
 adminRoutes.get('/stats', async (_req, res) => {
