@@ -1,0 +1,23 @@
+{
+  "name": "swoopdry-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Swoopdry REST API (api.swoopdry.in)",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch --env-file-if-exists=.env src/index.js",
+    "migrate": "node --env-file-if-exists=.env src/scripts/migrate.js",
+    "seed:demo": "node --env-file-if-exists=.env src/scripts/seed-demo.js",
+    "test": "node --test --test-concurrency=1 test/*.test.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "multer": "^2.5.0",
+    "pg": "^8.23.1"
+  }
+}
