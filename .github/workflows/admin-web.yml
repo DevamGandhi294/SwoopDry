@@ -1,0 +1,41 @@
+name: Admin panel (Flutter Web)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "admin/**"
+      - ".github/workflows/admin-web.yml"
+  pull_request:
+    paths:
+      - "admin/**"
+      - ".github/workflows/admin-web.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: admin-web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Analyze and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: admin
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v5
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter analyze
+      - name: Build (same flags as admin/deploy/deploy-admin.sh)
+        run: flutter build web --release --no-web-resources-cdn --pwa-strategy=none
