@@ -27,8 +27,11 @@ export const config = {
   uploadDir: env.UPLOAD_DIR || './data/uploads',
   maxUploadMb: int(env.MAX_UPLOAD_MB, 8),
 
-  /// Bearer token for /v1/admin/* until the admin panel has its own login.
-  adminToken: env.ADMIN_TOKEN || '',
+  /// The one admin panel login. Change either and restart: everyone is signed out.
+  admin: {
+    username: (env.ADMIN_USERNAME || '').trim(),
+    password: env.ADMIN_PASSWORD || '',
+  },
 
   sessionDays: int(env.SESSION_DAYS, 90),
   trustProxy: bool(env.TRUST_PROXY, true),

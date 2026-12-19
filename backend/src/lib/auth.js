@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import { config } from '../config.js';
 import { one } from '../db.js';
 import { forbidden, unauthorized } from './errors.js';
@@ -34,13 +33,21 @@ export function requireRole(role) {
   };
 }
 
-/// /v1/admin/* until the admin panel has its own login.
-export function requireAdmin(req, _res, next) {
+/// sha256 of the current .env admin login; stored on each admin session.
+export function adminLoginHash() {
+  return sha256(`${config.admin.username}\n${config.admin.password}`);
+}
+
+/// /v1/admin/*: a session from POST /v1/admin/auth/login.
+export async function requireAdmin(req, _res, next) {
   const token = bearer(req);
-  const want = config.adminToken;
-  if (!want || !token) throw unauthorized('Admin token required');
-  const a = Buffer.from(sha256(token));
-  const b = Buffer.from(sha256(want));
-  if (!crypto.timingSafeEqual(a, b)) throw unauthorized('Admin token required');
+  if (!token || !config.admin.password) throw unauthorized('Admin sign-in required');
+  const s = await one('SELECT token_hash FROM admin_sessions WHERE token_hash = $1 AND login_hash = $2 AND expires_at > now()', [
+    sha256(token),
+    adminLoginHash(),
+  ]);
+  if (!s) throw unauthorized('Admin sign-in required');
+  req.admin = { username: config.admin.username };
+  req.adminTokenHash = s.token_hash;
   next();
 }

@@ -26,7 +26,7 @@ testing, but switch to WhatsApp before real customers use the app.
 cd backend
 npm install
 # Postgres running locally with user/db swoopdry (see .env.example)
-cp .env.example .env    # set DATABASE_URL, PUBLIC_BASE_URL=http://localhost:3000, ADMIN_TOKEN
+cp .env.example .env    # set DATABASE_URL, PUBLIC_BASE_URL=http://localhost:3000, ADMIN_USERNAME, ADMIN_PASSWORD
 npm run dev             # migrates the database on start
 npm run seed:demo       # optional: approved demo laundry, login 9930055210
 npm test                # end-to-end test of the whole order flow (wipes swoopdry_test)
@@ -67,9 +67,9 @@ Cancel is free until pickup; the refund goes to the customer's Swoopdry wallet f
 
 Guests (not signed in) can read `/v1/catalog/items`, `/v1/catalog/services`, `/v1/zones/check` and `GET /v1/availability` without `addressId` (general Express status and slots). Everything else needs a sign-in.
 
-## Admin API (until the admin panel exists)
+## Admin API (used by the admin panel)
 
-All need `Authorization: Bearer $ADMIN_TOKEN` (in `/opt/swoopdry/backend/.env` on the VPS).
+One admin login: `ADMIN_USERNAME` and `ADMIN_PASSWORD` in `/opt/swoopdry/backend/.env`. To change it, edit `.env` and run `docker compose up -d` (everyone is signed out). `POST /v1/admin/auth/login {username, password}` returns `{token}` (30 days); every other admin call needs `Authorization: Bearer <token>`.
 
 | Endpoint | What |
 |---|---|
@@ -89,7 +89,9 @@ All need `Authorization: Bearer $ADMIN_TOKEN` (in `/opt/swoopdry/backend/.env` o
 Example, on the VPS:
 
 ```bash
-T=$(grep ^ADMIN_TOKEN /opt/swoopdry/backend/.env | cut -d= -f2)
+U=$(grep ^ADMIN_USERNAME= /opt/swoopdry/backend/.env | cut -d= -f2-)
+P=$(grep ^ADMIN_PASSWORD= /opt/swoopdry/backend/.env | cut -d= -f2-)
+T=$(curl -s -H 'Content-Type: application/json' -d "{\"username\":\"$U\",\"password\":\"$P\"}" https://api.swoopdry.in/v1/admin/auth/login | jq -r .token)
 curl -s -H "Authorization: Bearer $T" https://api.swoopdry.in/v1/admin/orders | jq
 curl -s -X POST -H "Authorization: Bearer $T" https://api.swoopdry.in/v1/admin/orders/SD-24831/advance
 curl -s -X PATCH -H "Authorization: Bearer $T" -H 'Content-Type: application/json' \

@@ -16,32 +16,21 @@ meRoutes.get('/', async (req, res) => {
   res.json(await meJson(req.user));
 });
 
-// PATCH /v1/me { name, email?, referralCode?, whatsappUpdates?, pushUpdates? }
+// PATCH /v1/me { name, email?, whatsappUpdates?, pushUpdates? }  (referrals were removed)
 meRoutes.patch('/', async (req, res) => {
   const b = req.body;
   const name = v.str(b.name, 'name', { max: 80 });
   const email = v.str(b.email, 'email', { required: false, max: 120 });
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw badRequest('Enter a valid email');
-  let referral = v.str(b.referralCode, 'referralCode', { required: false, max: 30 });
-  if (referral) {
-    referral = referral.toUpperCase();
-    const owner = await one('SELECT id FROM users WHERE my_referral_code = $1', [referral]);
-    if (!owner) throw badRequest('Referral code not found', 'bad_referral');
-    if (owner.id === req.user.id) throw badRequest('You cannot use your own code', 'bad_referral');
-    if (req.user.referral_code && req.user.referral_code !== referral) referral = req.user.referral_code;
-  } else {
-    referral = req.user.referral_code;
-  }
   const u = await one(
-    `UPDATE users SET name = $2, email = $3, referral_code = $4,
-       whatsapp_updates = COALESCE($5, whatsapp_updates),
-       push_updates = COALESCE($6, push_updates), updated_at = now()
+    `UPDATE users SET name = $2, email = $3,
+       whatsapp_updates = COALESCE($4, whatsapp_updates),
+       push_updates = COALESCE($5, push_updates), updated_at = now()
      WHERE id = $1 RETURNING *`,
     [
       req.user.id,
       name,
       email,
-      referral,
       typeof b.whatsappUpdates === 'boolean' ? b.whatsappUpdates : null,
       typeof b.pushUpdates === 'boolean' ? b.pushUpdates : null,
     ],

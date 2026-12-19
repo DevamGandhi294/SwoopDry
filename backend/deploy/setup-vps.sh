@@ -43,7 +43,7 @@ if [ ! -f .env ]; then
   say "Creating backend/.env with fresh secrets"
   cp .env.example .env
   sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" .env
-  sed -i "s|^ADMIN_TOKEN=.*|ADMIN_TOKEN=$(openssl rand -hex 32)|" .env
+  sed -i "s|^ADMIN_PASSWORD=.*|ADMIN_PASSWORD=$(openssl rand -base64 18 | tr -d '/+=')|" .env
   sed -i "s|^PUBLIC_BASE_URL=.*|PUBLIC_BASE_URL=https://$DOMAIN|" .env
   chmod 600 .env
 fi
@@ -85,5 +85,5 @@ echo "30 3 * * * root APP_DIR=$APP_DIR /usr/local/bin/swoopdry-backup >> /var/lo
 
 say "Done"
 echo "API:        https://$DOMAIN/health"
-echo "Admin token: grep ADMIN_TOKEN $APP_DIR/backend/.env   (keep it secret)"
+echo "Admin login: grep ^ADMIN_ $APP_DIR/backend/.env   (keep it secret)"
 echo "Update:      bash $APP_DIR/backend/deploy/deploy.sh"

@@ -114,7 +114,7 @@ export async function autoPunchOut() {
   }
 }
 
-/// The laundry's own per-item rates (vendor_rates), falling back to the customer rate.
+/// The laundry's own per-item rates (vendor_rates). Missing items use the base rate.
 export async function vendorRateMap(vendorId, db = pool) {
   const r = await db.query('SELECT item_id, rate FROM vendor_rates WHERE vendor_id = $1', [vendorId]);
   return Object.fromEntries(r.rows.map((x) => [x.item_id, x.rate]));
@@ -122,7 +122,8 @@ export async function vendorRateMap(vendorId, db = pool) {
 
 export async function vendorPayoutFor(db, vendorId, lines) {
   const rates = await vendorRateMap(vendorId, db);
-  return lines.reduce((s, l) => s + (rates[l.itemId] ?? l.rate) * l.count, 0);
+  const base = Object.fromEntries((await db.query('SELECT id, rate FROM catalog_items')).rows.map((r) => [r.id, r.rate]));
+  return lines.reduce((s, l) => s + (rates[l.itemId] ?? base[l.itemId] ?? l.rate) * l.count, 0);
 }
 
 function vendorPlace(v) {
