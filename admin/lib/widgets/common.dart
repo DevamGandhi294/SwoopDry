@@ -13,9 +13,9 @@ class SdLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(size * 0.28),
-        child: Image.asset('assets/brand/logo.png', width: size, height: size, fit: BoxFit.cover, filterQuality: FilterQuality.medium),
-      );
+    borderRadius: BorderRadius.circular(size * 0.28),
+    child: Image.asset('assets/brand/logo.png', width: size, height: size, fit: BoxFit.cover, filterQuality: FilterQuality.medium),
+  );
 }
 
 /// White rounded card with an optional title row.
@@ -30,23 +30,33 @@ class Panel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: SdColors.border)),
-      child: Padding(
-      padding: padding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (title != null) ...[
-            Row(children: [
-              Expanded(child: Text(title!, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: SdColors.night))),
-              ?trailing,
-            ]),
-            const SizedBox(height: 14),
-          ],
-          child,
-        ],
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: SdColors.border),
       ),
+      child: Padding(
+        padding: padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (title != null) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title!,
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: SdColors.night),
+                    ),
+                  ),
+                  ?trailing,
+                ],
+              ),
+              const SizedBox(height: 14),
+            ],
+            child,
+          ],
+        ),
       ),
     );
   }
@@ -68,13 +78,20 @@ class PageHeader extends StatelessWidget {
         runSpacing: 12,
         spacing: 12,
         children: [
-          Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(title, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: SdColors.night, letterSpacing: -0.4)),
-            if (subtitle != null) ...[
-              const SizedBox(height: 4),
-              Text(subtitle!, style: const TextStyle(color: SdColors.muted, fontSize: 14)),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: SdColors.night, letterSpacing: -0.4),
+              ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 4),
+                Text(subtitle!, style: const TextStyle(color: SdColors.muted, fontSize: 14)),
+              ],
             ],
-          ]),
+          ),
           Wrap(spacing: 10, runSpacing: 10, children: actions),
         ],
       ),
@@ -108,10 +125,15 @@ class Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
-        child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w700)),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
+    child: Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w700),
+    ),
+  );
 }
 
 /// Label on the left, value on the right.
@@ -124,15 +146,25 @@ class KV extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: labelWidth, child: Text(label, style: const TextStyle(color: SdColors.muted, fontSize: 14))),
-          Expanded(
-            child: valueWidget ??
-                SelectableText(value ?? '—', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: SdColors.text)),
-          ),
-        ]),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: labelWidth,
+          child: Text(label, style: const TextStyle(color: SdColors.muted, fontSize: 14)),
+        ),
+        Expanded(
+          child:
+              valueWidget ??
+              SelectableText(
+                value ?? '—',
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: SdColors.text),
+              ),
+        ),
+      ],
+    ),
+  );
 }
 
 class SectionLabel extends StatelessWidget {
@@ -140,10 +172,12 @@ class SectionLabel extends StatelessWidget {
   final String text;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 14, bottom: 8),
-        child: Text(text.toUpperCase(),
-            style: const TextStyle(fontSize: 11.5, letterSpacing: 0.8, fontWeight: FontWeight.w700, color: SdColors.muted)),
-      );
+    padding: const EdgeInsets.only(top: 14, bottom: 8),
+    child: Text(
+      text.toUpperCase(),
+      style: const TextStyle(fontSize: 11.5, letterSpacing: 0.8, fontWeight: FontWeight.w700, color: SdColors.muted),
+    ),
+  );
 }
 
 class StatCard extends StatelessWidget {
@@ -158,21 +192,36 @@ class StatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: SdColors.border)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: SdColors.border),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(18),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label.toUpperCase(), style: const TextStyle(fontSize: 11.5, letterSpacing: 0.6, color: SdColors.muted, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            Text(value, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: SdColors.night)),
-            if (note != null) ...[
-              const SizedBox(height: 4),
-              Text(note!, style: TextStyle(fontSize: 13, color: noteColor, fontWeight: FontWeight.w600)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label.toUpperCase(),
+                style: const TextStyle(fontSize: 11.5, letterSpacing: 0.6, color: SdColors.muted, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                value,
+                style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: SdColors.night),
+              ),
+              if (note != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  note!,
+                  style: TextStyle(fontSize: 13, color: noteColor, fontWeight: FontWeight.w600),
+                ),
+              ],
             ],
-          ]),
+          ),
         ),
       ),
     );
@@ -223,11 +272,22 @@ class PhotoThumb extends StatelessWidget {
             child: tile,
           );
     if (label == null) return withTap;
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      withTap,
-      const SizedBox(height: 4),
-      SizedBox(width: size, child: Text(label!, style: const TextStyle(fontSize: 12, color: SdColors.muted), overflow: TextOverflow.ellipsis)),
-    ]);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        withTap,
+        const SizedBox(height: 4),
+        SizedBox(
+          width: size,
+          child: Text(
+            label!,
+            style: const TextStyle(fontSize: 12, color: SdColors.muted),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -237,13 +297,19 @@ class EmptyNote extends StatelessWidget {
   final IconData icon;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 28),
-        child: Column(children: [
-          Icon(icon, color: SdColors.faint, size: 32),
-          const SizedBox(height: 8),
-          Text(text, textAlign: TextAlign.center, style: const TextStyle(color: SdColors.muted)),
-        ]),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 28),
+    child: Column(
+      children: [
+        Icon(icon, color: SdColors.faint, size: 32),
+        const SizedBox(height: 8),
+        Text(
+          text,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: SdColors.muted),
+        ),
+      ],
+    ),
+  );
 }
 
 class ErrorNote extends StatelessWidget {
@@ -252,15 +318,21 @@ class ErrorNote extends StatelessWidget {
   final VoidCallback onRetry;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 28),
-        child: Column(children: [
-          const Icon(Icons.cloud_off_outlined, color: SdColors.danger, size: 32),
-          const SizedBox(height: 8),
-          Text('$error', textAlign: TextAlign.center, style: const TextStyle(color: SdColors.text)),
-          const SizedBox(height: 12),
-          OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
-        ]),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 28),
+    child: Column(
+      children: [
+        const Icon(Icons.cloud_off_outlined, color: SdColors.danger, size: 32),
+        const SizedBox(height: 8),
+        Text(
+          '$error',
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: SdColors.text),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+      ],
+    ),
+  );
 }
 
 /// Runs an API call, shows a snackbar on success/failure and signs out on 401.
@@ -311,7 +383,13 @@ Future<String?> askText(BuildContext context, {required String title, String? hi
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 19)),
       content: SizedBox(
         width: 420,
-        child: TextField(controller: ctrl, autofocus: true, maxLines: 3, minLines: 1, decoration: InputDecoration(hintText: hint)),
+        child: TextField(
+          controller: ctrl,
+          autofocus: true,
+          maxLines: 3,
+          minLines: 1,
+          decoration: InputDecoration(hintText: hint),
+        ),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c), child: const Text('Back')),
@@ -396,7 +474,10 @@ class AsyncViewState<T> extends State<AsyncView<T>> {
   @override
   Widget build(BuildContext context) {
     if (_loading && _data == null) {
-      return const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()));
+      return const Padding(
+        padding: EdgeInsets.all(40),
+        child: Center(child: CircularProgressIndicator()),
+      );
     }
     if (_error != null && _data == null) return ErrorNote(_error!, onRetry: reload);
     return widget.builder(context, _data as T, reload);

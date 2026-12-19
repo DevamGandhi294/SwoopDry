@@ -25,11 +25,25 @@ class MockAdminApi extends AdminApi {
     final now = DateTime.now();
     DateTime ago(int min) => now.subtract(Duration(minutes: min));
     Json hours(String open, String close, {bool sunday = true}) => {
-          for (var d = 1; d <= 7; d++) '$d': d == 7 && !sunday ? null : {'open': open, 'close': close},
-        };
+      for (var d = 1; d <= 7; d++) '$d': d == 7 && !sunday ? null : {'open': open, 'close': close},
+    };
 
-    void vendor(String id, String shop, String owner, String phone, String address, String status,
-        {bool punchedIn = false, int capacity = 300, int express = 6, int submittedDaysAgo = 10, double? lat, double? lng, String? upi, String? reason}) {
+    void vendor(
+      String id,
+      String shop,
+      String owner,
+      String phone,
+      String address,
+      String status, {
+      bool punchedIn = false,
+      int capacity = 300,
+      int express = 6,
+      int submittedDaysAgo = 10,
+      double? lat,
+      double? lng,
+      String? upi,
+      String? reason,
+    }) {
       _vendors[id] = {
         'id': id,
         'shopName': shop,
@@ -57,21 +71,92 @@ class MockAdminApi extends AdminApi {
       };
     }
 
-    vendor('v_1', 'Clean Wave Laundry', 'Imran Shaikh', '9930055210', 'Shop 4, Powai Plaza, Hiranandani Gardens, Powai 400076', 'approved',
-        punchedIn: true, capacity: 300, lat: 19.1176, lng: 72.906, upi: 'cleanwave@okhdfc', submittedDaysAgo: 30);
-    vendor('v_2', 'FreshFold', 'Sunita Patil', '9819012345', '12 MIDC Road, Andheri E 400093', 'approved',
-        punchedIn: false, capacity: 200, express: 4, lat: 19.1136, lng: 72.8697, submittedDaysAgo: 21);
-    vendor('v_3', 'Bubbles Laundry', 'Farhan Qureshi', '9819077123', 'Shop 12, LBS Marg, Ghatkopar W 400086', 'pending',
-        submittedDaysAgo: 2, lat: 19.0790, lng: 72.9080, upi: 'bubbles@okaxis');
-    vendor('v_4', 'Laundromax', 'Rahul Mehta', '9867011122', '3 Hill Road, Bandra W 400050', 'pending', submittedDaysAgo: 1, lat: 19.0596, lng: 72.8295);
-    vendor('v_5', 'Dhobi Express', 'Ramesh Kadam', '9821044455', 'Station Road, Thane W 400601', 'rejected',
-        submittedDaysAgo: 5, reason: 'Outside our service area for now (Thane).');
+    vendor(
+      'v_1',
+      'Clean Wave Laundry',
+      'Imran Shaikh',
+      '9930055210',
+      'Shop 4, Powai Plaza, Hiranandani Gardens, Powai 400076',
+      'approved',
+      punchedIn: true,
+      capacity: 300,
+      lat: 19.1176,
+      lng: 72.906,
+      upi: 'cleanwave@okhdfc',
+      submittedDaysAgo: 30,
+    );
+    vendor(
+      'v_2',
+      'FreshFold',
+      'Sunita Patil',
+      '9819012345',
+      '12 MIDC Road, Andheri E 400093',
+      'approved',
+      punchedIn: false,
+      capacity: 200,
+      express: 4,
+      lat: 19.1136,
+      lng: 72.8697,
+      submittedDaysAgo: 21,
+    );
+    vendor(
+      'v_3',
+      'Bubbles Laundry',
+      'Farhan Qureshi',
+      '9819077123',
+      'Shop 12, LBS Marg, Ghatkopar W 400086',
+      'pending',
+      submittedDaysAgo: 2,
+      lat: 19.0790,
+      lng: 72.9080,
+      upi: 'bubbles@okaxis',
+    );
+    vendor(
+      'v_4',
+      'Laundromax',
+      'Rahul Mehta',
+      '9867011122',
+      '3 Hill Road, Bandra W 400050',
+      'pending',
+      submittedDaysAgo: 1,
+      lat: 19.0596,
+      lng: 72.8295,
+    );
+    vendor(
+      'v_5',
+      'Dhobi Express',
+      'Ramesh Kadam',
+      '9821044455',
+      'Station Road, Thane W 400601',
+      'rejected',
+      submittedDaysAgo: 5,
+      reason: 'Outside our service area for now (Thane).',
+    );
 
-    Json line(String id, String name, String group, int rate, int count, [int? laundry]) =>
-        {'itemId': id, 'name': name, 'group': group, 'rate': rate, 'count': count, 'laundryCount': laundry};
+    Json line(String id, String name, String group, int rate, int count, [int? laundry]) => {
+      'itemId': id,
+      'name': name,
+      'group': group,
+      'rate': rate,
+      'count': count,
+      'laundryCount': laundry,
+    };
 
-    void order(String id, String status, String speed, String name, String phone, String area, int minutesAgo, List<Json> lines,
-        {String? vendor, String? attention, bool mismatch = false, bool issue = false, int? rating}) {
+    void order(
+      String id,
+      String status,
+      String speed,
+      String name,
+      String phone,
+      String area,
+      int minutesAgo,
+      List<Json> lines, {
+      String? vendor,
+      String? attention,
+      bool mismatch = false,
+      bool issue = false,
+      int? rating,
+    }) {
       final items = lines.fold<int>(0, (s, l) => s + (l['rate'] as int) * (l['count'] as int));
       final express = speed == 'express' ? 149 : 0;
       final total = items + express;
@@ -87,7 +172,15 @@ class MockAdminApi extends AdminApi {
         'speed': speed,
         'status': status,
         'lines': lines,
-        'address': {'label': 'home', 'building': 'B-1204 Eden Tower', 'area': area, 'city': 'Mumbai', 'pincode': '400076', 'lat': 19.12, 'lng': 72.9},
+        'address': {
+          'label': 'home',
+          'building': 'B-1204 Eden Tower',
+          'area': area,
+          'city': 'Mumbai',
+          'pincode': '400076',
+          'lat': 19.12,
+          'lng': 72.9,
+        },
         'createdAt': _iso(created),
         'promisedBy': _iso(created.add(Duration(hours: speed == 'express' ? 4 : 36))),
         'total': total,
@@ -111,7 +204,11 @@ class MockAdminApi extends AdminApi {
         'receivePhoto': idx >= 3 ? 'mock://received' : null,
         'packingPhoto': idx >= 7 && idx < 10 ? 'mock://packed' : null,
         'packedCount': idx >= 7 && idx < 10 ? lines.fold<int>(0, (s, l) => s + ((l['laundryCount'] ?? l['count']) as int)) : null,
-        'flags': mismatch ? [{'type': 'Stain', 'item': 'White shirt', 'photo': 'mock://flag'}] : [],
+        'flags': mismatch
+            ? [
+                {'type': 'Stain', 'item': 'White shirt', 'photo': 'mock://flag'},
+              ]
+            : [],
         'timestamps': ts,
         'countMismatch': mismatch,
         'paymentMethod': 'UPI',
@@ -132,11 +229,22 @@ class MockAdminApi extends AdminApi {
       line('pant', 'Pants & jeans', 'Wash + Iron', 45, 4, 4),
       line('under', 'Undergarments', 'Wash & fold', 12, 5, 5),
     ], vendor: 'v_1');
-    order('SD-1041', 'receivedAtLaundry', 'standard', 'Sunrise PG', '9867055501', 'Powai', 180, [
-      line('shirt', 'Shirts', 'Wash + Iron', 40, 18, 17),
-      line('tshirt', 'T-shirts', 'Wash + Iron', 35, 20, 20),
-      line('sheet', 'Bedsheets & towels', 'Wash & fold', 50, 8, 8),
-    ], vendor: 'v_1', mismatch: true);
+    order(
+      'SD-1041',
+      'receivedAtLaundry',
+      'standard',
+      'Sunrise PG',
+      '9867055501',
+      'Powai',
+      180,
+      [
+        line('shirt', 'Shirts', 'Wash + Iron', 40, 18, 17),
+        line('tshirt', 'T-shirts', 'Wash + Iron', 35, 20, 20),
+        line('sheet', 'Bedsheets & towels', 'Wash & fold', 50, 8, 8),
+      ],
+      vendor: 'v_1',
+      mismatch: true,
+    );
     order('SD-1043', 'awaitingLaundry', 'express', 'Aman Tiwari', '9930012121', 'Andheri E', 14, [
       line('tshirt', 'T-shirts', 'Wash + Iron', 35, 5),
       line('pant', 'Pants & jeans', 'Wash + Iron', 45, 3),
@@ -145,38 +253,86 @@ class MockAdminApi extends AdminApi {
       line('shirt', 'Shirts', 'Wash + Iron', 40, 8),
       line('under', 'Undergarments', 'Wash & fold', 12, 10),
     ], vendor: 'v_1');
-    order('SD-1039', 'packed', 'standard', 'Neha Rao', '9769011223', 'Powai', 600, [
-      line('tshirt', 'T-shirts', 'Wash + Iron', 35, 12, 12),
-      line('iron', 'Iron only', 'Other', 12, 8, 8),
-    ], vendor: 'v_1', attention: 'ride_booking_failed (return): Porter: no rider accepted');
+    order(
+      'SD-1039',
+      'packed',
+      'standard',
+      'Neha Rao',
+      '9769011223',
+      'Powai',
+      600,
+      [line('tshirt', 'T-shirts', 'Wash + Iron', 35, 12, 12), line('iron', 'Iron only', 'Other', 12, 8, 8)],
+      vendor: 'v_1',
+      attention: 'ride_booking_failed (return): Porter: no rider accepted',
+    );
     order('SD-1038', 'outForDelivery', 'express', 'Kiran Desai', '9833344455', 'Powai', 230, [
       line('shirt', 'Shirts', 'Wash + Iron', 40, 4, 4),
     ], vendor: 'v_1');
-    order('SD-1037', 'delivered', 'standard', 'Vikram Joshi', '9820456789', 'Powai', 1500, [
-      line('pant', 'Pants & jeans', 'Wash + Iron', 45, 6, 6),
-      line('shoes', 'Shoe cleaning (pair)', 'Other', 250, 1, 1),
-    ], vendor: 'v_1', issue: true, rating: 3);
-    order('SD-1036', 'delivered', 'express', 'Rohan Kulkarni', '9820012345', 'Powai', 2900, [
-      line('shirt', 'Shirts', 'Wash + Iron', 40, 5, 5),
-    ], vendor: 'v_1', rating: 5);
+    order(
+      'SD-1037',
+      'delivered',
+      'standard',
+      'Vikram Joshi',
+      '9820456789',
+      'Powai',
+      1500,
+      [line('pant', 'Pants & jeans', 'Wash + Iron', 45, 6, 6), line('shoes', 'Shoe cleaning (pair)', 'Other', 250, 1, 1)],
+      vendor: 'v_1',
+      issue: true,
+      rating: 3,
+    );
+    order(
+      'SD-1036',
+      'delivered',
+      'express',
+      'Rohan Kulkarni',
+      '9820012345',
+      'Powai',
+      2900,
+      [line('shirt', 'Shirts', 'Wash + Iron', 40, 5, 5)],
+      vendor: 'v_1',
+      rating: 5,
+    );
     order('SD-1035', 'cancelled', 'standard', 'Meera Iyer', '9819988776', 'Powai', 3100, [
       line('tshirt', 'T-shirts', 'Wash + Iron', 35, 6),
     ]);
 
     _tickets.addAll([
       {
-        'id': 7, 'order_id': 'SD-1037', 'user_id': 'u_SD-1037', 'type': 'Missing clothes', 'source': 'customer',
-        'items': ['Black jeans'], 'photos': [], 'description': 'Got 5 pants back instead of 6. Black Levi\'s jeans missing.',
-        'status': 'open', 'created_at': _iso(ago(300)),
+        'id': 7,
+        'order_id': 'SD-1037',
+        'user_id': 'u_SD-1037',
+        'type': 'Missing clothes',
+        'source': 'customer',
+        'items': ['Black jeans'],
+        'photos': [],
+        'description': 'Got 5 pants back instead of 6. Black Levi\'s jeans missing.',
+        'status': 'open',
+        'created_at': _iso(ago(300)),
       },
       {
-        'id': 6, 'order_id': 'SD-1041', 'user_id': 'u_v1', 'type': 'Clothes missing', 'source': 'vendor',
-        'items': ['Shirts'], 'photos': ['mock://t'], 'description': 'Customer wrote 18 shirts, bag had 17.',
-        'status': 'open', 'created_at': _iso(ago(150)),
+        'id': 6,
+        'order_id': 'SD-1041',
+        'user_id': 'u_v1',
+        'type': 'Clothes missing',
+        'source': 'vendor',
+        'items': ['Shirts'],
+        'photos': ['mock://t'],
+        'description': 'Customer wrote 18 shirts, bag had 17.',
+        'status': 'open',
+        'created_at': _iso(ago(150)),
       },
       {
-        'id': 5, 'order_id': 'SD-1036', 'user_id': 'u_SD-1036', 'type': 'Delivery problem', 'source': 'customer',
-        'items': [], 'photos': [], 'description': 'Rider came 30 minutes late.', 'status': 'resolved', 'created_at': _iso(ago(2800)),
+        'id': 5,
+        'order_id': 'SD-1036',
+        'user_id': 'u_SD-1036',
+        'type': 'Delivery problem',
+        'source': 'customer',
+        'items': [],
+        'photos': [],
+        'description': 'Rider came 30 minutes late.',
+        'status': 'resolved',
+        'created_at': _iso(ago(2800)),
       },
     ]);
 
@@ -196,8 +352,14 @@ class MockAdminApi extends AdminApi {
     _settings = {
       'pricing': {'deliveryFeeMode': 'freeForFirstOrders', 'introOrderCount': 3, 'deliveryFee': 49, 'expressFee': 149, 'serviceFee': null},
       'service': {
-        'expressOpenHour': 8, 'expressCloseHour': 19, 'expressPickupMinutes': 15, 'expressReturnHours': 4,
-        'standardReturnHours': 36, 'slotHours': [8, 10, 12, 14, 18], 'slotLengthHours': 2, 'cancelFreeUntil': 'riderToPickup',
+        'expressOpenHour': 8,
+        'expressCloseHour': 19,
+        'expressPickupMinutes': 15,
+        'expressReturnHours': 4,
+        'standardReturnHours': 36,
+        'slotHours': [8, 10, 12, 14, 18],
+        'slotLengthHours': 2,
+        'cancelFreeUntil': 'riderToPickup',
       },
       'zones': {
         'radiusKm': 5,
@@ -227,9 +389,6 @@ class MockAdminApi extends AdminApi {
   @override
   Future<void> logout() => _later(null);
 
-  @override
-  Future<void> changePassword(String current, String next) => _later(null);
-
   Json _o(String id) {
     final o = _orders[id];
     if (o == null) throw ApiException('Order not found', status: 404);
@@ -242,13 +401,17 @@ class MockAdminApi extends AdminApi {
     for (final o in _orders.values) {
       by[o['status'] as String] = (by[o['status']] ?? 0) + 1;
     }
-    return _later(AdminStats({
-      'ordersByStatus': [for (final e in by.entries) {'status': e.key, 'n': e.value}],
-      'usersByRole': [
-        {'role': 'customer', 'n': 64},
-        {'role': 'laundry', 'n': _vendors.length},
-      ],
-    }));
+    return _later(
+      AdminStats({
+        'ordersByStatus': [
+          for (final e in by.entries) {'status': e.key, 'n': e.value},
+        ],
+        'usersByRole': [
+          {'role': 'customer', 'n': 64},
+          {'role': 'laundry', 'n': _vendors.length},
+        ],
+      }),
+    );
   }
 
   @override
@@ -257,26 +420,35 @@ class MockAdminApi extends AdminApi {
       if (status != null && o.status != status) return false;
       if (attention && !o.needsAction) return false;
       return true;
-    }).toList()
-      ..sort((a, b) => b.createdAt!.compareTo(a.createdAt!));
+    }).toList()..sort((a, b) => b.createdAt!.compareTo(a.createdAt!));
     return _later(list);
   }
 
   @override
   Future<OrderDetail> order(String id) {
     final o = _o(id);
-    return _later(OrderDetail(
-      order: AdminOrder(o),
-      rawStatus: o['status'] as String,
-      payments: [
-        {'id': 'pay_$id', 'provider': 'mock', 'amount': o['total'], 'method': 'upi', 'status': 'captured', 'created_at': o['createdAt']},
-      ],
-      deliveries: [
-        if (o['vendorId'] != null)
-          {'id': 'del_$id', 'leg': 'pickup', 'provider': 'porter', 'booking_id': 'PT-88213', 'status': 'completed', 'data': {'fare': 64}, 'created_at': o['createdAt']},
-      ],
-      tickets: _tickets.where((t) => t['order_id'] == id).map(Ticket.new).toList(),
-    ));
+    return _later(
+      OrderDetail(
+        order: AdminOrder(o),
+        rawStatus: o['status'] as String,
+        payments: [
+          {'id': 'pay_$id', 'provider': 'mock', 'amount': o['total'], 'method': 'upi', 'status': 'captured', 'created_at': o['createdAt']},
+        ],
+        deliveries: [
+          if (o['vendorId'] != null)
+            {
+              'id': 'del_$id',
+              'leg': 'pickup',
+              'provider': 'porter',
+              'booking_id': 'PT-88213',
+              'status': 'completed',
+              'data': {'fare': 64},
+              'created_at': o['createdAt'],
+            },
+        ],
+        tickets: _tickets.where((t) => t['order_id'] == id).map(Ticket.new).toList(),
+      ),
+    );
   }
 
   @override
@@ -314,8 +486,9 @@ class MockAdminApi extends AdminApi {
 
   @override
   Future<List<Vendor>> vendors({String? status}) => _later(
-      _vendors.values.map(Vendor.new).where((v) => status == null || v.status == status).toList()
-        ..sort((a, b) => (b.submittedAt ?? DateTime(2000)).compareTo(a.submittedAt ?? DateTime(2000))));
+    _vendors.values.map(Vendor.new).where((v) => status == null || v.status == status).toList()
+      ..sort((a, b) => (b.submittedAt ?? DateTime(2000)).compareTo(a.submittedAt ?? DateTime(2000))),
+  );
 
   @override
   Future<Vendor> approve(String vendorId, {double? lat, double? lng}) {
@@ -378,8 +551,8 @@ class MockAdminApi extends AdminApi {
 
   @override
   Future<List<WaitlistEntry>> waitlist() => _later([
-        WaitlistEntry({'name': 'Kurla W', 'lat': 19.07, 'lng': 72.88, 'created_at': _iso(DateTime.now().subtract(const Duration(hours: 5)))}),
-        WaitlistEntry({'name': 'Thane W', 'lat': 19.19, 'lng': 72.97, 'created_at': _iso(DateTime.now().subtract(const Duration(days: 1)))}),
-        WaitlistEntry({'name': 'Chembur', 'lat': 19.06, 'lng': 72.9, 'created_at': _iso(DateTime.now().subtract(const Duration(days: 2)))}),
-      ]);
+    WaitlistEntry({'name': 'Kurla W', 'lat': 19.07, 'lng': 72.88, 'created_at': _iso(DateTime.now().subtract(const Duration(hours: 5)))}),
+    WaitlistEntry({'name': 'Thane W', 'lat': 19.19, 'lng': 72.97, 'created_at': _iso(DateTime.now().subtract(const Duration(days: 1)))}),
+    WaitlistEntry({'name': 'Chembur', 'lat': 19.06, 'lng': 72.9, 'created_at': _iso(DateTime.now().subtract(const Duration(days: 2)))}),
+  ]);
 }

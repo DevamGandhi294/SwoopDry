@@ -81,12 +81,13 @@ class AdminOrder {
   Json? get rider => raw['rider'] is Map ? _map(raw['rider']) : null;
   List<Json> get lines => _list(raw['lines']);
   List<Json> get billLines => _list(_map(raw['bill'])['lines']);
+
   /// Laundry flags: {type, item, photo}.
   List<Json> get flags => _list(raw['flags']);
   Map<String, DateTime> get timestamps => {
-        for (final e in _map(raw['timestamps']).entries)
-          if (_date(e.value) != null) e.key: _date(e.value)!,
-      };
+    for (final e in _map(raw['timestamps']).entries)
+      if (_date(e.value) != null) e.key: _date(e.value)!,
+  };
   List<String> get customerPhotos => _photoUrls(raw['customerPhotos']);
   String? get receivePhoto => _photoUrl(raw['receivePhoto']);
   String? get packingPhoto => _photoUrl(raw['packingPhoto']);
@@ -115,9 +116,7 @@ class AdminOrder {
 
   String get addressLine {
     final a = address;
-    return [a['building'], a['area'], a['city'], a['pincode']]
-        .where((e) => e != null && '$e'.isNotEmpty)
-        .join(', ');
+    return [a['building'], a['area'], a['city'], a['pincode']].where((e) => e != null && '$e'.isNotEmpty).join(', ');
   }
 
   String get areaName => (address['area'] as String?) ?? '';
@@ -129,8 +128,7 @@ String? _photoUrl(Object? v) {
   return null;
 }
 
-List<String> _photoUrls(Object? v) =>
-    v is List ? v.map(_photoUrl).whereType<String>().toList() : const [];
+List<String> _photoUrls(Object? v) => v is List ? v.map(_photoUrl).whereType<String>().toList() : const [];
 
 class Vendor {
   Vendor(this.raw);
@@ -176,22 +174,17 @@ class Vendor {
 
   /// Short area name: last part of the address, without the pin code.
   String get area {
-    final parts = (address ?? '')
-        .split(',')
-        .map((s) => s.replaceAll(RegExp(r'\b\d{6}\b'), '').trim())
-        .where((s) => s.isNotEmpty)
-        .toList();
+    final parts = (address ?? '').split(',').map((s) => s.replaceAll(RegExp(r'\b\d{6}\b'), '').trim()).where((s) => s.isNotEmpty).toList();
     return parts.isEmpty ? '' : parts.last;
   }
 
   List<MapEntry<String, String>> get docPhotos => [
-        for (final e in docs.entries)
-          if (_photoUrl(e.value) != null) MapEntry(e.key, _photoUrl(e.value)!),
-      ];
+    for (final e in docs.entries)
+      if (_photoUrl(e.value) != null) MapEntry(e.key, _photoUrl(e.value)!),
+  ];
 }
 
-String _ymd(DateTime d) =>
-    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+String _ymd(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 class CatalogItem {
   CatalogItem({
@@ -205,14 +198,14 @@ class CatalogItem {
   });
 
   factory CatalogItem.fromJson(Json j) => CatalogItem(
-        id: j['id'] as String,
-        name: j['name'] as String? ?? '',
-        group: j['group'] as String? ?? '',
-        rate: _int(j['rate']),
-        unit: j['unit'] as String? ?? 'piece',
-        sort: _int(j['sort']),
-        active: j['active'] != false,
-      );
+    id: j['id'] as String,
+    name: j['name'] as String? ?? '',
+    group: j['group'] as String? ?? '',
+    rate: _int(j['rate']),
+    unit: j['unit'] as String? ?? 'piece',
+    sort: _int(j['sort']),
+    active: j['active'] != false,
+  );
 
   final String id;
   String name;
@@ -222,17 +215,9 @@ class CatalogItem {
   int sort;
   bool active;
 
-  Json toJson() => {
-        'name': name,
-        'group': group,
-        'rate': rate,
-        'unit': unit,
-        'sort': sort,
-        'active': active,
-      };
+  Json toJson() => {'name': name, 'group': group, 'rate': rate, 'unit': unit, 'sort': sort, 'active': active};
 
-  CatalogItem copy() =>
-      CatalogItem(id: id, name: name, group: group, rate: rate, unit: unit, sort: sort, active: active);
+  CatalogItem copy() => CatalogItem(id: id, name: name, group: group, rate: rate, unit: unit, sort: sort, active: active);
 }
 
 class Ticket {
@@ -265,10 +250,6 @@ class AdminStats {
   AdminStats(this.raw);
   final Json raw;
 
-  Map<String, int> get ordersByStatus => {
-        for (final r in _list(raw['ordersByStatus'])) '${r['status']}': _int(r['n']),
-      };
-  Map<String, int> get usersByRole => {
-        for (final r in _list(raw['usersByRole'])) '${r['role']}': _int(r['n']),
-      };
+  Map<String, int> get ordersByStatus => {for (final r in _list(raw['ordersByStatus'])) '${r['status']}': _int(r['n'])};
+  Map<String, int> get usersByRole => {for (final r in _list(raw['usersByRole'])) '${r['role']}': _int(r['n'])};
 }

@@ -23,7 +23,6 @@ abstract class AdminApi {
   Future<({String token, String username})> login(String username, String password);
   Future<String> me();
   Future<void> logout();
-  Future<void> changePassword(String current, String next);
 
   Future<AdminStats> stats();
   Future<List<AdminOrder>> orders({String? status, bool attention = false});
@@ -57,9 +56,7 @@ class OrderDetail {
 }
 
 class HttpAdminApi extends AdminApi {
-  HttpAdminApi({String? baseUrl, http.Client? client})
-      : _base = baseUrl ?? AdminConfig.apiBaseUrl,
-        _http = client ?? http.Client();
+  HttpAdminApi({String? baseUrl, http.Client? client}) : _base = baseUrl ?? AdminConfig.apiBaseUrl, _http = client ?? http.Client();
 
   final String _base;
   final http.Client _http;
@@ -75,9 +72,6 @@ class HttpAdminApi extends AdminApi {
 
   @override
   Future<void> logout() => _post('/auth/logout');
-
-  @override
-  Future<void> changePassword(String current, String next) => _post('/auth/password', {'current': current, 'next': next});
 
   Uri _u(String path, [Map<String, String>? q]) {
     final u = Uri.parse('$_base/v1/admin$path');
@@ -123,10 +117,8 @@ class HttpAdminApi extends AdminApi {
   Future<AdminStats> stats() async => AdminStats((await _get('/stats') as Map).cast());
 
   @override
-  Future<List<AdminOrder>> orders({String? status, bool attention = false}) async => _rows(await _get('/orders', {
-        'status': ?status,
-        if (attention) 'attention': '1',
-      })).map(AdminOrder.new).toList();
+  Future<List<AdminOrder>> orders({String? status, bool attention = false}) async =>
+      _rows(await _get('/orders', {'status': ?status, if (attention) 'attention': '1'})).map(AdminOrder.new).toList();
 
   @override
   Future<OrderDetail> order(String id) async {
@@ -153,8 +145,7 @@ class HttpAdminApi extends AdminApi {
   Future<AdminOrder> advance(String orderId) => _orderAction(orderId, 'advance');
 
   @override
-  Future<List<Vendor>> vendors({String? status}) async =>
-      _rows(await _get('/vendors', {'status': ?status})).map(Vendor.new).toList();
+  Future<List<Vendor>> vendors({String? status}) async => _rows(await _get('/vendors', {'status': ?status})).map(Vendor.new).toList();
 
   @override
   Future<Vendor> approve(String vendorId, {double? lat, double? lng}) async =>

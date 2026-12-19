@@ -22,12 +22,7 @@ class AdminApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return SessionScope(
       session: session,
-      child: MaterialApp(
-        title: 'Swoopdry Admin',
-        debugShowCheckedModeBanner: false,
-        theme: buildAdminTheme(),
-        home: const _Root(),
-      ),
+      child: MaterialApp(title: 'Swoopdry Admin', debugShowCheckedModeBanner: false, theme: buildAdminTheme(), home: const _Root()),
     );
   }
 }

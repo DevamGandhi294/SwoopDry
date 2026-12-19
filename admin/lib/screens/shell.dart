@@ -74,50 +74,59 @@ class _AdminShellState extends State<AdminShell> {
       width: 240,
       color: Colors.white,
       child: SafeArea(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
-            child: Row(children: [
-              const SdLogo(size: 38),
-              const SizedBox(width: 10),
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('swoopdry', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: SdColors.night, height: 1.1)),
-                Text(AdminConfig.useMock ? 'admin · demo' : 'admin',
-                    style: const TextStyle(fontSize: 13, color: SdColors.muted, fontWeight: FontWeight.w600)),
-              ]),
-            ]),
-          ),
-          for (final p in AdminPage.values) _NavItem(page: p, selected: p == _page, onTap: () => _go(p)),
-          const Spacer(),
-          const Divider(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Padding(
-                padding: const EdgeInsets.only(left: 12, bottom: 4),
-                child: Text(
-                  session.usingToken ? 'Signed in with admin token' : 'Signed in as ${session.username}',
-                  style: const TextStyle(fontSize: 12.5, color: SdColors.muted),
-                ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
+              child: Row(
+                children: [
+                  const SdLogo(size: 38),
+                  const SizedBox(width: 10),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'swoopdry',
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: SdColors.night, height: 1.1),
+                      ),
+                      Text(
+                        AdminConfig.useMock ? 'admin · demo' : 'admin',
+                        style: const TextStyle(fontSize: 13, color: SdColors.muted, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              if (!session.usingToken)
-                TextButton.icon(
-                  style: TextButton.styleFrom(alignment: Alignment.centerLeft, foregroundColor: SdColors.muted),
-                  onPressed: () => showDialog<void>(context: context, builder: (_) => const ChangePasswordDialog()),
-                  icon: const Icon(Icons.key_outlined, size: 20),
-                  label: const Text('Change password'),
-                ),
-              TextButton.icon(
-                style: TextButton.styleFrom(alignment: Alignment.centerLeft, foregroundColor: SdColors.muted),
-                onPressed: () async {
-                  if (await confirm(context, title: 'Sign out?', ok: 'Sign out')) await session.signOut(server: true);
-                },
-                icon: const Icon(Icons.logout, size: 20),
-                label: const Text('Sign out'),
+            ),
+            for (final p in AdminPage.values) _NavItem(page: p, selected: p == _page, onTap: () => _go(p)),
+            const Spacer(),
+            const Divider(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(left: 12, bottom: 4),
+                    child: Text(
+                      'Signed in as ${session.username ?? 'admin'}',
+                      style: const TextStyle(fontSize: 12.5, color: SdColors.muted),
+                    ),
+                  ),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(alignment: Alignment.centerLeft, foregroundColor: SdColors.muted),
+                    onPressed: () async {
+                      if (await confirm(context, title: 'Sign out?', ok: 'Sign out')) await session.signOut(server: true);
+                    },
+                    icon: const Icon(Icons.logout, size: 20),
+                    label: const Text('Sign out'),
+                  ),
+                ],
               ),
-            ]),
-          ),
-        ]),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -129,11 +138,13 @@ class _AdminShellState extends State<AdminShell> {
     if (wide) {
       return Scaffold(
         key: _scaffold,
-        body: Row(children: [
-          _sidebar(inDrawer: false),
-          const VerticalDivider(width: 1),
-          Expanded(child: content),
-        ]),
+        body: Row(
+          children: [
+            _sidebar(inDrawer: false),
+            const VerticalDivider(width: 1),
+            Expanded(child: content),
+          ],
+        ),
       );
     }
     return Scaffold(
@@ -168,11 +179,16 @@ class _NavItem extends StatelessWidget {
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(children: [
-              Icon(page.icon, size: 20, color: selected ? Colors.white : SdColors.muted),
-              const SizedBox(width: 12),
-              Text(page.label, style: TextStyle(color: fg, fontWeight: selected ? FontWeight.w700 : FontWeight.w600, fontSize: 14.5)),
-            ]),
+            child: Row(
+              children: [
+                Icon(page.icon, size: 20, color: selected ? Colors.white : SdColors.muted),
+                const SizedBox(width: 12),
+                Text(
+                  page.label,
+                  style: TextStyle(color: fg, fontWeight: selected ? FontWeight.w700 : FontWeight.w600, fontSize: 14.5),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -190,68 +206,6 @@ class PageScroll extends StatelessWidget {
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(pad, pad, pad, 48),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
-    );
-  }
-}
-
-class ChangePasswordDialog extends StatefulWidget {
-  const ChangePasswordDialog({super.key});
-  @override
-  State<ChangePasswordDialog> createState() => _ChangePasswordDialogState();
-}
-
-class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
-  final _cur = TextEditingController();
-  final _next = TextEditingController();
-  final _again = TextEditingController();
-  String? _error;
-  bool _busy = false;
-
-  Future<void> _save() async {
-    if (_next.text.length < 8) {
-      setState(() => _error = 'New password must be at least 8 characters');
-      return;
-    }
-    if (_next.text != _again.text) {
-      setState(() => _error = 'The new passwords are different');
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await context.api.changePassword(_cur.text, _next.text);
-      if (!mounted) return;
-      Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Password changed. Other computers were signed out.')));
-    } catch (e) {
-      if (mounted) setState(() => _error = '$e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    InputDecoration d(String l) => InputDecoration(labelText: l);
-    return AlertDialog(
-      title: const Text('Change password', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 19)),
-      content: SizedBox(
-        width: 380,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: _cur, obscureText: true, autofocus: true, decoration: d('Current password')),
-          const SizedBox(height: 10),
-          TextField(controller: _next, obscureText: true, decoration: d('New password (8+ characters)')),
-          const SizedBox(height: 10),
-          TextField(controller: _again, obscureText: true, onSubmitted: (_) => _save(), decoration: d('New password again')),
-          if (_error != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_error!, style: const TextStyle(color: SdColors.danger))),
-        ]),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Back')),
-        FilledButton(onPressed: _busy ? null : _save, child: const Text('Change password')),
-      ],
     );
   }
 }

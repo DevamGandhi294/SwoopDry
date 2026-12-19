@@ -18,22 +18,16 @@ The panel calls `/v1/admin/*` on **its own origin**. nginx on admin.swoopdry.in
 proxies `/v1/admin/` and `/uploads/` to the API container (127.0.0.1:3080), so
 no CORS setup is needed.
 
-## Logins
+## Login
 
-Each person gets a username and password (stored hashed in the `admin_users`
-table; sign-ins last 30 days). Create a login, or reset a forgotten password,
-on the VPS:
+One admin login, set in the API's `.env` on the VPS:
 
 ```bash
-cd /opt/swoopdry/backend
-docker compose exec api node src/scripts/admin-user.js devv      # asks for the password
-docker compose exec api node src/scripts/admin-user.js --list
-docker compose exec api node src/scripts/admin-user.js --delete devv
+nano /opt/swoopdry/backend/.env        # ADMIN_USERNAME=...  ADMIN_PASSWORD=...
+cd /opt/swoopdry/backend && docker compose up -d   # apply; everyone is signed out
 ```
 
-Signed-in people can change their own password from the sidebar. The API's
-`ADMIN_TOKEN` (`grep ADMIN_TOKEN /opt/swoopdry/backend/.env`) still works as a
-backup via "Use admin token instead".
+Sign-ins last 30 days ("Keep me signed in" on that computer).
 
 ## Deploy (VPS)
 
@@ -54,7 +48,7 @@ nginx site and gets the HTTPS certificate. The API must already be running
 
 ```bash
 cd admin
-flutter run -d chrome --dart-define=USE_MOCK=true          # demo data, any token
+flutter run -d chrome --dart-define=USE_MOCK=true          # demo data, any login
 flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:3000   # local API*
 ```
 

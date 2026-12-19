@@ -5,7 +5,17 @@ import '../theme/colors.dart';
 
 /// Small number box used in tables and forms.
 class NumBox extends StatefulWidget {
-  const NumBox({super.key, required this.value, required this.onChanged, this.prefix, this.suffix, this.width = 110, this.decimal = false, this.allowEmpty = false, this.hint});
+  const NumBox({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.prefix,
+    this.suffix,
+    this.width = 110,
+    this.decimal = false,
+    this.allowEmpty = false,
+    this.hint,
+  });
   final num? value;
   final ValueChanged<num?> onChanged;
   final String? prefix;
@@ -56,9 +66,13 @@ class _TextBoxState extends State<TextBox> {
   late final _c = TextEditingController(text: widget.value);
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: widget.width,
-        child: TextField(controller: _c, decoration: InputDecoration(hintText: widget.hint), onChanged: widget.onChanged),
-      );
+    width: widget.width,
+    child: TextField(
+      controller: _c,
+      decoration: InputDecoration(hintText: widget.hint),
+      onChanged: widget.onChanged,
+    ),
+  );
 }
 
 /// Form row: label + help on the left, control on the right.
@@ -71,15 +85,27 @@ class FieldRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final narrow = MediaQuery.sizeOf(context).width < 700;
-    final text = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: SdColors.text)),
-      if (help != null) Text(help!, style: const TextStyle(color: SdColors.muted, fontSize: 12.5)),
-    ]);
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: SdColors.text),
+        ),
+        if (help != null) Text(help!, style: const TextStyle(color: SdColors.muted, fontSize: 12.5)),
+      ],
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: narrow
           ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [text, const SizedBox(height: 6), child])
-          : Row(children: [Expanded(child: text), const SizedBox(width: 16), child]),
+          : Row(
+              children: [
+                Expanded(child: text),
+                const SizedBox(width: 16),
+                child,
+              ],
+            ),
     );
   }
 }

@@ -9,19 +9,14 @@ ThemeData buildAdminTheme() {
   final base = ThemeData(
     useMaterial3: true,
     fontFamily: 'Manrope',
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: SdColors.teal,
-      primary: SdColors.teal,
-      secondary: SdColors.aqua,
-      surface: Colors.white,
-    ),
+    colorScheme: ColorScheme.fromSeed(seedColor: SdColors.teal, primary: SdColors.teal, secondary: SdColors.aqua, surface: Colors.white),
     scaffoldBackgroundColor: SdColors.bg,
   );
 
   OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(radius),
-        borderSide: BorderSide(color: c, width: w),
-      );
+    borderRadius: BorderRadius.circular(radius),
+    borderSide: BorderSide(color: c, width: w),
+  );
 
   const btnText = TextStyle(fontFamily: 'Manrope', fontSize: 14, fontWeight: FontWeight.w700);
   final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
@@ -68,17 +63,11 @@ ThemeData buildAdminTheme() {
     ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.all(Colors.white),
-      trackColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? SdColors.teal : SdColors.border,
-      ),
+      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? SdColors.teal : SdColors.border),
       trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
     ),
     dividerTheme: const DividerThemeData(color: SdColors.border, space: 1),
-    snackBarTheme: const SnackBarThemeData(
-      behavior: SnackBarBehavior.floating,
-      backgroundColor: SdColors.night,
-      width: 420,
-    ),
+    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating, backgroundColor: SdColors.night, width: 420),
     dialogTheme: DialogThemeData(
       backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
